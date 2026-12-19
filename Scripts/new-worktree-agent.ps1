@@ -105,6 +105,37 @@ if (-not [string]::Equals(
     throw "O diretorio especificado nao e a raiz do repositorio Git: $repositoryPath"
 }
 
+# Valida e ativa a configuração de worktrees, se necessário no repositório principal
+Write-Host "`nVerificando configuracao de Worktrees..." -ForegroundColor Yellow
+
+$worktreeConfig = Invoke-Git $repositoryPath @(
+    "config",
+    "--local",
+    "--get",
+    "extensions.worktreeConfig"
+) -AllowFailure
+
+$configValue = $worktreeConfig.Output |
+    Select-Object -First 1
+
+if ($worktreeConfig.ExitCode -ne 0 -or $configValue -ne "true") {
+
+    Write-Host "Habilitando configuracao de Worktrees..." -ForegroundColor Yellow
+
+    $null = Invoke-Git $repositoryPath @(
+        "config",
+        "--local",
+        "extensions.worktreeConfig",
+        "true"
+    )
+    
+    Write-Host "Configuracao atualizada com sucesso." -ForegroundColor Green
+}
+else {
+    Write-Host "Configuracao de Worktrees ja esta habilitada." -ForegroundColor Green
+}
+
+
 $null = Invoke-Git $repositoryPath @(
     "rev-parse",
     "--verify",
@@ -168,12 +199,14 @@ Write-Host "Configurando identidade do agente..." -ForegroundColor Yellow
 
 $null = Invoke-Git $worktreePath @(
     "config",
+    "--worktree",
     "user.name",
     $agentDisplayName
 )
 
 $null = Invoke-Git $worktreePath @(
     "config",
+    "--worktree",
     "user.email",
     $agentEmail
 )
