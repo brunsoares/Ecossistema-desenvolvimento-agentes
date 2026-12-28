@@ -2,43 +2,76 @@
 
 Este diretório contém os scripts PowerShell responsáveis pelo gerenciamento do ambiente Git dos agentes de desenvolvimento.
 
-O objetivo é permitir que cada agente trabalhe em um ambiente isolado, utilizando Git Worktrees e branches próprias, sem interferir no diretório principal do projeto ou no trabalho de outros agentes e até mesmo do desenvolvedor.
+O objetivo é permitir que cada agente trabalhe em ambientes isolados, utilizando Git Worktrees e branches próprias, sem interferir no diretório principal do projeto ou no trabalho de outros agentes.
 
 ## Estrutura utilizada
 
 A organização dos diretórios segue este padrão:
 
 ```text
-Desenvolvimento\
-├── Projetos\
-│   └── app\                       # Repositório principal
-├── Worktrees\
-│   └── app\
-│       └── agents\
-│           ├── qwen\              # Worktree do Qwen
-│           └── gemma\             # Worktree do Gemma
-├── Scripts\
+Desenvolvimento/
+├── Projetos/
+│   └── app/                         # Repositório principal
+├── Worktrees/
+│   └── app/
+│       └── agent/
+│           ├── gemma/
+│           │   ├── TASK-001/
+│           │   └── TASK-002/
+│           └── qwen/
+│               └── TASK-001/
+├── Scripts/
 │   ├── new-worktree-agent.ps1
 │   ├── remove-worktree-agent.ps1
 │   ├── get-worktree-agent.ps1
 │   └── new-agent-pull-request.ps1
-└── Templates\
+└── Templates/
 ```
 
-Cada agente possui uma Worktree própria, associada a uma branch independente.
+Cada tarefa possui sua própria Worktree e branch, identificada pelo agente responsável.
 
-O padrão utilizado para nomear as branches é:
+O padrão de branches é:
 
 ```text
 agent/<agente>/<tarefa>
 ```
 
-Exemplo:
+Exemplos:
 
 ```text
-agent/gemma/test-worktree
-agent/qwen/update-readme
+agent/gemma/TASK-001
+agent/gemma/TASK-002
+agent/qwen/TASK-001
 ```
+
+O nome do agente é normalizado para letras minúsculas.
+
+## Formatos de saída
+
+Os scripts que oferecem suporte a `OutputFormat` possuem dois formatos de saída.
+
+| Formato | Descrição | Utilização |
+|---|---|---|
+| `Human` | Saída formatada e legível no terminal. | Execução manual. |
+| `Json` | Saída estruturada em JSON. | Integração e automação pelo DevFlow. |
+
+O formato padrão é `Human`.
+
+Exemplo:
+
+```powershell
+.\get-worktree-agent.ps1 -ProjectName "app"
+```
+
+Para obter JSON:
+
+```powershell
+.\get-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -OutputFormat Json
+```
+
+O formato JSON permite que outros processos interpretem os resultados sem depender da leitura de mensagens do terminal.
 
 ---
 
@@ -48,71 +81,93 @@ agent/qwen/update-readme
 
 Criar uma nova Git Worktree para um agente, permitindo que ele trabalhe em um ambiente isolado do repositório principal.
 
-O script também configura a identidade Git específica da Worktree, garantindo que os commits sejam identificados com o nome e e-mail do agente responsável.
+Cada tarefa possui sua própria Worktree e branch, permitindo execuções simultâneas do mesmo agente ou de agentes diferentes.
+
+O script também configura a identidade Git específica da Worktree.
 
 ### O que o script executa
 
 1. Recebe o nome do projeto, agente e tarefa.
 2. Localiza o repositório principal em `Projetos`.
-3. Verifica se o repositório existe e se é um repositório Git válido.
-4. Verifica se a branch base existe.
-5. Verifica se já existe uma Worktree para o agente.
+3. Valida o repositório Git.
+4. Identifica e valida a branch base.
+5. Verifica se já existe uma Worktree para a tarefa.
 6. Verifica se a branch que será criada já existe.
-7. Garante que a configuração `extensions.worktreeConfig` esteja habilitada no repositório.
-8. Cria a branch seguindo o padrão `agent/<agente>/<tarefa>`.
-9. Cria a Worktree no diretório correspondente ao agente.
+7. Garante que `extensions.worktreeConfig` esteja habilitada.
+8. Cria a branch no padrão `agent/<agente>/<tarefa>`.
+9. Cria a Worktree no diretório correspondente.
 10. Configura `user.name` e `user.email` individualmente para aquela Worktree.
 
-A configuração `extensions.worktreeConfig` permite que cada Worktree mantenha suas próprias configurações Git, como a identidade utilizada nos commits, não afetando ou sendo afetado por demais agentes.
+A branch base pode ser identificada automaticamente, utilizando a referência padrão do repositório remoto, com fallback para a branch atual quando necessário.
 
 ### Parâmetros
 
 | Parâmetro | Obrigatório | Descrição |
 |---|---|---|
 | `ProjectName` | Sim | Nome do projeto localizado em `Projetos`. |
-| `Agent` | Sim | Identificador do agente, como `qwen` ou `gemma`. |
-| `Task` | Sim | Nome da tarefa que será utilizado na criação da branch. |
-| `BaseBranch` | Não | Branch utilizada como origem. Padrão: `master`. |
+| `Agent` | Sim | Identificador do agente, como `gemma` ou `qwen`. |
+| `Task` | Sim | Identificador da tarefa. |
+| `BaseBranch` | Não | Branch utilizada como origem. |
+| `OutputFormat` | Não | Formato de saída: `Human` ou `Json`. |
 
-### Exemplo de execução
+### Exemplos de execução
 
-Criar uma Worktree para o Gemma:
+**Human — criar Worktree:**
 
 ```powershell
 .\new-worktree-agent.ps1 `
     -ProjectName "app" `
-    -Agent "gemma" `
-    -Task "test-worktree"
+    -Agent "Gemma" `
+    -Task "TASK-001"
 ```
 
-Criar uma Worktree para o Qwen utilizando outra branch base:
+**Human — utilizar outra branch base:**
 
 ```powershell
 .\new-worktree-agent.ps1 `
     -ProjectName "app" `
-    -Agent "qwen" `
-    -Task "update-readme" `
+    -Agent "Qwen" `
+    -Task "TASK-002" `
     -BaseBranch "develop"
 ```
 
+**Json — execução automatizada:**
+
+```powershell
+.\new-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma" `
+    -Task "TASK-001" `
+    -OutputFormat Json
+```
+
+**WhatIf — simular a operação:**
+
+```powershell
+.\new-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma" `
+    -Task "TASK-001" `
+    -WhatIf
+```
+
+O parâmetro `WhatIf` permite simular a operação sem criar efetivamente a Worktree ou a branch.
+
 ### Resultado esperado
 
-Após a execução, será criada uma estrutura semelhante a:
-
 ```text
-Worktrees\
-└── app\
-    └── agents\
-        └── gemma\
+Worktrees/
+└── app/
+    └── agent/
+        └── gemma/
+            └── TASK-001/
 ```
 
-A Worktree estará associada à branch:
+Branch criada:
 
 ```text
-agent/gemma/test-worktree
+agent/gemma/TASK-001
 ```
-
-Os commits realizados nessa Worktree utilizarão a identidade Git configurada para o Gemma.
 
 ---
 
@@ -122,54 +177,82 @@ Os commits realizados nessa Worktree utilizarão a identidade Git configurada pa
 
 Consultar e apresentar o estado das Worktrees vinculadas a um projeto.
 
-O script facilita o acompanhamento dos ambientes de trabalho dos agentes, permitindo verificar quais Worktrees estão registradas, quais branches estão associadas e se existem alterações pendentes.
+Permite acompanhar os ambientes de trabalho dos agentes, suas branches e a existência de alterações pendentes.
 
 ### O que o script executa
 
-1. Localiza o repositório principal do projeto.
+1. Localiza o repositório principal.
 2. Consulta as Worktrees registradas pelo Git.
 3. Identifica a branch associada a cada Worktree.
-4. Consulta o estado de cada diretório utilizando `git status`.
-5. Identifica se existem alterações pendentes.
-6. Apresenta um resumo organizado das informações.
+4. Identifica o agente e a tarefa.
+5. Consulta o estado de cada diretório utilizando `git status`.
+6. Identifica alterações pendentes.
+7. Apresenta as informações no formato solicitado.
 
 ### Parâmetros
 
 | Parâmetro | Obrigatório | Descrição |
 |---|---|---|
 | `ProjectName` | Sim | Nome do projeto localizado em `Projetos`. |
+| `Agent` | Não | Filtra as Worktrees pelo agente. |
+| `Task` | Não | Filtra as Worktrees pela tarefa. |
+| `OutputFormat` | Não | Formato de saída: `Human` ou `Json`. |
 
-### Exemplo de execução
+### Exemplos de execução
+
+**Human — consultar todas as Worktrees:**
 
 ```powershell
-.\get-worktree-agent.ps1 -ProjectName "app"
+.\get-worktree-agent.ps1 `
+    -ProjectName "app"
 ```
 
-### Resultado esperado
+**Json — consultar todas as Worktrees:**
 
-O script apresenta informações semelhantes a:
-
-```text
-Projeto: app
-
-Worktrees encontradas:
-
-Projeto principal
-Branch: master
-Estado: Limpo
-
-Agente: gemma
-Branch: agent/gemma/test-worktree
-Estado: Alterações pendentes
-
-Agente: qwen
-Branch: agent/qwen/update-readme
-Estado: Limpo
+```powershell
+.\get-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -OutputFormat Json
 ```
 
-A saída exata depende das Worktrees e alterações existentes no projeto.
+**Consultar somente um agente:**
 
-**Esse script é somente de consulta: não modifica arquivos, branches ou Worktrees.**
+```powershell
+.\get-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma"
+```
+
+**Consultar uma tarefa específica:**
+
+```powershell
+.\get-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -Task "TASK-001"
+```
+
+**Consultar agente e tarefa utilizando JSON:**
+
+```powershell
+.\get-worktree-agent.ps1 `
+    -ProjectName "app" `
+    -Agent "Qwen" `
+    -Task "TASK-001" `
+    -OutputFormat Json
+```
+
+### Estados identificados
+
+O script apresenta informações sobre:
+
+- Worktree principal do projeto.
+- Worktrees dos agentes.
+- Branch associada.
+- Diretório de trabalho.
+- Existência de alterações pendentes.
+- Estado do diretório.
+
+O script é somente de consulta: não modifica arquivos, branches ou Worktrees.
 
 ---
 
@@ -177,52 +260,28 @@ A saída exata depende das Worktrees e alterações existentes no projeto.
 
 ### Objetivo
 
-Remover a Worktree de um agente quando ela não for mais necessária.
+Remover uma Worktree de agente quando ela não for mais necessária.
 
-Além de remover o diretório de trabalho, o script tenta excluir a branch local associada, desde que o Git permita uma exclusão segura.
+Além de remover o diretório de trabalho, o script pode tentar excluir a branch local associada, desde que o Git permita uma exclusão segura.
 
-### O que o script executa
+### Comportamento esperado
 
-1. Recebe o projeto e o agente.
-2. Localiza o repositório principal.
-3. Consulta as Worktrees registradas pelo Git.
-4. Identifica a Worktree correspondente ao agente.
-5. Remove a Worktree utilizando `git worktree remove`.
-6. Tenta excluir a branch local associada utilizando `git branch -d`.
-7. Apresenta o resultado da operação.
+1. Localizar o repositório principal.
+2. Identificar a Worktree correspondente.
+3. Validar se a operação pode ser realizada com segurança.
+4. Remover a Worktree.
+5. Tentar excluir a branch local utilizando `git branch -d`.
+6. Apresentar o resultado da operação.
 
-### Parâmetros
+### Observações importantes
 
-| Parâmetro | Obrigatório | Descrição |
-|---|---|---|
-| `ProjectName` | Sim | Nome do projeto localizado em `Projetos`. |
-| `Agent` | Sim | Identificador do agente cuja Worktree será removida. |
+O Git utiliza `git branch -d` para realizar uma exclusão segura.
 
-### Exemplo de execução
+Se a branch possuir commits ainda não integrados, o Git poderá impedir sua exclusão.
 
-Remover a Worktree do Gemma:
+Nesse cenário, a branch deve ser preservada para evitar perda acidental de trabalho.
 
-```powershell
-.\remove-worktree-agent.ps1 `
-    -ProjectName "app" `
-    -Agent "gemma"
-```
-
-### Comportamento em relação às branches
-
-O script utiliza `git branch -d`, que realiza uma exclusão segura.
-
-Isso significa que, se a branch ainda possuir commits não integrados à branch base, o Git poderá impedir sua exclusão.
-
-Nesse cenário:
-
-- A Worktree poderá ser removida normalmente.
-- A branch local será preservada.
-- O script apresentará um aviso informando que a branch não pôde ser excluída.
-
-A exclusão forçada não é realizada automaticamente, evitando a perda acidental de trabalho.
-
-**Importante:** remover uma Worktree não significa necessariamente excluir a branch remota ou fechar um Pull Request. Essas operações são independentes.
+A remoção da Worktree não significa necessariamente excluir a branch remota ou fechar um Pull Request. Essas operações são independentes.
 
 ---
 
@@ -230,32 +289,28 @@ A exclusão forçada não é realizada automaticamente, evitando a perda acident
 
 ### Objetivo
 
-Automatizar a finalização do trabalho de um agente, realizando o commit das alterações, publicando a branch no GitHub e criando um Pull Request.
+Automatizar a finalização do trabalho de um agente, realizando o commit das alterações, publicando a branch no GitHub e criando ou verificando um Pull Request.
 
-Esse script centraliza as operações necessárias para disponibilizar o trabalho do agente para revisão humana.
+O script centraliza as operações necessárias para disponibilizar o trabalho do agente para revisão humana.
 
 ### O que o script executa
 
-1. Recebe o projeto, agente e informações do commit e Pull Request.
-2. Localiza a Worktree correspondente ao agente.
-3. Verifica o estado do repositório.
-4. Apresenta as alterações identificadas.
-5. Executa `git add -A` para adicionar as alterações ao staging.
-6. Apresenta um resumo das alterações preparadas para commit.
-7. Solicita confirmação antes de realizar o commit.
-8. Cria o commit quando existem alterações preparadas.
-9. Evita criar um commit duplicado quando não existem novas alterações locais e já há commits na branch.
-10. Publica a branch no repositório remoto utilizando `git push`.
-11. Verifica se já existe um Pull Request aberto para a branch.
-12. Caso não exista, cria um novo Pull Request utilizando o GitHub CLI.
+1. Recebe o projeto, agente e tarefa.
+2. Localiza e valida o contexto da Worktree atual.
+3. Verifica se a branch corresponde à tarefa informada.
+4. Identifica alterações pendentes.
+5. Apresenta os arquivos que serão incluídos.
+6. Solicita confirmação no modo interativo.
+7. Cria o commit quando existem alterações pendentes.
+8. Evita criar commits duplicados quando o trabalho já foi commitado.
+9. Atualiza as referências da branch base.
+10. Verifica os commits que precisam ser enviados.
+11. Publica a branch no GitHub.
+12. Verifica se já existe um Pull Request para a branch.
+13. Cria um novo Pull Request quando necessário.
+14. Retorna o resultado da operação.
 
-O script utiliza o GitHub CLI instalado no Windows para executar as operações relacionadas ao Pull Request.
-
-**Importante: é necessário que o ambiente esteja com Github CLI configurado corretamente e com a autenticação válida, em alguns casos pode ser necessário rodar o comando abaixo para equalizar as configurações de autenticação**
-```
-git config --show-origin --get-regexp "credential|url\..*\.insteadof"
-```
-
+O script utiliza Git e GitHub CLI (`gh`) para realizar as operações.
 
 ### Parâmetros
 
@@ -263,60 +318,127 @@ git config --show-origin --get-regexp "credential|url\..*\.insteadof"
 |---|---|---|
 | `ProjectName` | Sim | Nome do projeto localizado em `Projetos`. |
 | `Agent` | Sim | Identificador do agente responsável. |
-| `CommitMessage` | Sim | Mensagem utilizada no commit. |
-| `Title` | Sim | Título do Pull Request. |
-| `Body` | Sim | Descrição do Pull Request. |
-| `BaseBranch` | Não | Branch de destino do Pull Request. Padrão: `master`. |
+| `Task` | Sim | Identificador da tarefa. |
+| `CommitMessage` | Não | Mensagem utilizada no commit. |
+| `PullRequestTitle` | Não | Título do Pull Request. |
+| `PullRequestBody` | Não | Descrição do Pull Request. |
+| `BaseBranch` | Não | Branch de destino. |
+| `Mode` | Não | Modo de execução: `Interactive` ou `Automatic`. |
+| `OutputFormat` | Não | Formato de saída: `Human` ou `Json`. |
+| `WhatIf` | Não | Simula a operação sem realizar alterações. |
 
-### Exemplo de execução
+### Modos de execução
+
+#### Interactive
+
+É o modo padrão.
+
+O script apresenta as alterações identificadas e solicita confirmação antes de criar o commit e continuar com o push e a criação do Pull Request.
+
+Exemplo:
 
 ```powershell
 .\new-agent-pull-request.ps1 `
     -ProjectName "app" `
-    -Agent "gemma" `
-    -CommitMessage "docs: add project documentation" `
-    -Title "Add project documentation" `
-    -Body "Adds the initial project documentation."
+    -Agent "Gemma" `
+    -Task "TASK-001"
 ```
 
-Criar um Pull Request direcionado para outra branch:
+#### Automatic
+
+Executa o processo sem depender de confirmação interativa.
+
+É indicado para integração com o DevFlow, desde que as permissões e validações necessárias estejam configuradas.
+
+Exemplo:
 
 ```powershell
 .\new-agent-pull-request.ps1 `
     -ProjectName "app" `
-    -Agent "qwen" `
-    -CommitMessage "feat: implement user validation" `
-    -Title "Implement user validation" `
-    -Body "Implements the user validation flow." `
-    -BaseBranch "develop"
+    -Agent "Gemma" `
+    -Task "TASK-001" `
+    -Mode Automatic
 ```
 
-### Confirmação antes do commit
+### Formatos de saída
 
-Antes de criar o commit, o script apresenta um resumo das alterações preparadas e solicita uma confirmação.
+**Human:**
 
-Isso permite interromper a operação antes de registrar as alterações caso algo inesperado tenha sido identificado.
+```powershell
+.\new-agent-pull-request.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma" `
+    -Task "TASK-001"
+```
 
-### Resultado esperado
+Apresenta as informações de execução de maneira legível no terminal.
 
-Ao finalizar corretamente, o script:
+**Json:**
 
-- Registra as alterações em um commit, quando necessário.
-- Publica a branch no GitHub.
-- Cria o Pull Request, caso ainda não exista um aberto para aquela branch.
-- Apresenta o resultado da operação.
+```powershell
+.\new-agent-pull-request.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma" `
+    -Task "TASK-001" `
+    -Mode Automatic `
+    -OutputFormat Json
+```
+
+Retorna um objeto JSON contendo informações como:
+
+- `success`: indica se a operação foi concluída.
+- `simulated`: indica se a execução foi simulada.
+- `project`: projeto relacionado.
+- `agent`: agente responsável.
+- `task`: tarefa executada.
+- `branch`: branch utilizada.
+- `baseBranch`: branch de destino.
+- `commit`: identificador do commit.
+- `pullRequestUrl`: endereço do Pull Request.
+- `pullRequestState`: estado do Pull Request.
+- `existingPullRequest`: indica se o PR já existia.
+- `pushed`: indica se houve publicação da branch.
+- `committedThisRun`: indica se o commit foi criado nessa execução.
+- `error`: detalhes de eventual falha.
+- `stage`: etapa da operação.
+
+O JSON permite que o DevFlow interprete o resultado e decida como prosseguir.
+
+### Simulação com WhatIf
+
+O parâmetro `WhatIf` permite verificar o que seria executado sem realizar as operações efetivas.
+
+Exemplo:
+
+```powershell
+.\new-agent-pull-request.ps1 `
+    -ProjectName "app" `
+    -Agent "Gemma" `
+    -Task "TASK-001" `
+    -WhatIf
+```
+
+A simulação não deve criar commits, enviar branches ou criar Pull Requests.
+
+### Retomada após falhas
+
+O script permite continuar o processo quando o commit já foi criado, mas ainda não foi concluída a publicação da branch ou a criação do Pull Request.
+
+Assim, não é necessário repetir o commit ou recriar a Worktree.
 
 ### Limites de responsabilidade
 
-O script não executa as seguintes operações:
+O script não:
 
-- Não executa testes automatizados ou builds.
-- Não realiza revisão técnica do código.
-- Não aprova Pull Requests.
-- Não realiza merge.
-- Não remove automaticamente a Worktree.
+- Executa testes automatizados ou builds.
+- Realiza revisão técnica do código.
+- Aprova Pull Requests.
+- Executa merge.
+- Remove automaticamente a Worktree.
 
-A validação técnica deve acontecer antes da execução desse script, e a revisão e integração do código continuam sendo responsabilidades do desenvolvedor.
+A validação técnica deve acontecer antes da criação do Pull Request.
+
+A revisão e integração do código continuam sendo responsabilidades do desenvolvedor.
 
 ---
 
@@ -324,11 +446,13 @@ A validação técnica deve acontecer antes da execução desse script, e a revi
 
 ### Isolamento entre agentes
 
-Cada agente possui sua própria Worktree e branch. Isso permite que os modelos trabalhem simultaneamente no mesmo projeto sem compartilhar o diretório de trabalho.
+Cada agente possui Worktrees independentes por tarefa.
+
+Isso permite que diferentes modelos trabalhem simultaneamente no mesmo projeto sem compartilhar o diretório de trabalho.
 
 ### Identidade dos commits
 
-Cada Worktree possui sua própria identidade Git, por exemplo:
+Cada Worktree possui sua própria identidade Git.
 
 | Agente | `user.name` | `user.email` |
 |---|---|---|
@@ -339,23 +463,36 @@ A identidade configurada na Worktree determina o autor dos commits. Ela é indep
 
 ### Autenticação GitHub
 
-A autenticação do GitHub CLI e a integração com o Git são configuradas no ambiente do usuário. Portanto, não é necessário autenticar cada agente individualmente.
+A autenticação do GitHub CLI e a integração com o Git são configuradas no ambiente do usuário.
+
+É necessário possuir o Git e o GitHub CLI instalados e configurados corretamente.
+
+Para consultar configurações relacionadas às credenciais Git:
+
+```powershell
+git config --show-origin --get-regexp "credential|url\..*\.insteadof"
+```
 
 ### Fluxo operacional atual
 
-O fluxo previsto para utilização dos scripts é:
-
 1. Criar uma Worktree para o agente.
 2. Executar o agente dentro de sua Worktree.
-3. Realizar as implementações e validações necessárias.
-4. Executar o script de criação do Pull Request.
-5. Revisar o Pull Request manualmente.
-6. Após a conclusão ou encerramento do Pull Request, remover a Worktree.
+3. Realizar as implementações.
+4. Executar as validações necessárias.
+5. Criar o commit e publicar o Pull Request.
+6. Revisar o Pull Request manualmente.
+7. Após a conclusão do trabalho, remover a Worktree.
 
-**Próximos passos:** deixar automatizado a exclusão da worktree pelo fluxo do agente e do pull request.
+### Integração futura com DevFlow
+
+Os scripts foram preparados para servir como ferramentas operacionais do DevFlow.
+
+O DevFlow será responsável por coordenar o fluxo de execução, enquanto os scripts continuarão responsáveis pelas operações específicas de Git e GitHub.
+
+A saída JSON será utilizada para comunicação entre esses componentes.
 
 ### Princípio de segurança
 
-Os scripts automatizam operações Git repetitivas, mas preservam a revisão humana como etapa obrigatória do processo de integração.
+Os scripts automatizam operações repetitivas, mas preservam a revisão humana como etapa obrigatória do processo de integração.
 
-**Nenhum script realiza aprovação ou merge automático de Pull Requests.**
+Nenhum script realiza aprovação ou merge automático de Pull Requests.

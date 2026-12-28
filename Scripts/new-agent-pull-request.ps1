@@ -1,311 +1,325 @@
-# ------------------------------------------------
-# Script para criar um Pull Request para um agente específico em um projeto Git.
-# ------------------------------------------------
+# ------------------------------------------------------------
+# Criar Pull Request para alterações em Worktree de agente
+#
+# Estrutura:
+#   Worktrees/<Projeto>/agent/<agente>/<tarefa>
+# Branch:
+#   agent/<agente>/<tarefa>
+#
+# Pode ser executado manualmente (Human) ou pelo DevFlow (Json).
+# ------------------------------------------------------------
+[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-zA-Z0-9._-]+$')]
+    [ValidateNotNullOrEmpty()]
     [string]$ProjectName,
 
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')]
+    [ValidateNotNullOrEmpty()]
     [string]$Agent,
 
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
+    [string]$Task,
+
     [string]$CommitMessage,
+    [string]$PullRequestTitle,
+    [string]$PullRequestBody = 'Pull request criada automaticamente pelo DevFlow.',
+    [string]$BaseBranch,
 
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
-    [string]$Title,
+    [ValidateSet('Interactive', 'Automatic')]
+    [string]$Mode = 'Interactive',
 
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
-    [string]$Body,
-
-    [string]$BaseBranch = "master"
+    [ValidateSet('Human', 'Json')]
+    [string]$OutputFormat = 'Human'
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
+$Agent = $Agent.Trim().ToLowerInvariant()
+$Task = $Task.Trim()
+$ExpectedBranch = "agent/$Agent/$Task"
 
-#--------------------------------------------------
-# 1. Define caminhos e variáveis
-#--------------------------------------------------
-$developmentRoot = Split-Path -Parent $PSScriptRoot
-$ghPath = "C:\Program Files\GitHub CLI\gh.exe"
-$repoPath = Join-Path $developmentRoot "Projetos\$ProjectName"
-$worktreePath = Join-Path $developmentRoot "Worktrees\$ProjectName\agents\$Agent"
-
-#--------------------------------------------------
-# 2. Função auxiliar para executar comandos externos
-#--------------------------------------------------
+#-------------------------------------------------------------------------------
+# Função auxiliar para executar comandos externos com tratamento de erros
+#-------------------------------------------------------------------------------
 function Invoke-ExternalCommand {
     param(
-        [string]$Command,
-        [string[]]$Arguments,
-        [string]$WorkingDirectory,
+        [Parameter(Mandatory = $true)][string]$Command,
+        [Parameter(Mandatory = $true)][string[]]$Arguments,
         [switch]$AllowFailure
     )
 
-    $stderrFile = [System.IO.Path]::GetTempFileName()
-    $previousPreference = $ErrorActionPreference
-
+    # Executa o comando externo e captura saída e código de erro
+    $previousErrorActionPreference = $ErrorActionPreference
     try {
-        $ErrorActionPreference = "Continue"
-
-        Push-Location $WorkingDirectory
-
-        try {
-            $output = & $Command @Arguments 2> $stderrFile
-            $exitCode = $LASTEXITCODE
-            $stderr = Get-Content -Raw $stderrFile -ErrorAction SilentlyContinue
-        }
-        finally {
-            Pop-Location
-        }
+        $ErrorActionPreference = 'Continue'
+        $output = @(& $Command @Arguments 2>&1)
+        $exitCode = $LASTEXITCODE
     }
     finally {
-        $ErrorActionPreference = $previousPreference
-        Remove-Item $stderrFile -Force -ErrorAction SilentlyContinue
+        $ErrorActionPreference = $previousErrorActionPreference
     }
+    $text = ($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine
 
     if ($exitCode -ne 0 -and -not $AllowFailure) {
-        throw "Comando falhou: $Command $($Arguments -join ' ')`n$stderr"
+        $commandLine = "$Command $($Arguments -join ' ')"
+        $detail = if ([string]::IsNullOrWhiteSpace($text)) { '(sem detalhes retornados pelo comando)' } else { $text.Trim() }
+        throw "Falha ao executar: $commandLine`nCódigo de saída: $exitCode`nDetalhes: $detail"
     }
 
-    return @{
-        Output = @($output)
+    return [pscustomobject]@{
         ExitCode = $exitCode
-        ErrorOutput = $stderr
+        Output   = $text.Trim()
     }
 }
 
-Write-Host "=== Agent Pull Request ===" -ForegroundColor Cyan
+#-------------------------------------------------------------------------------
+# Função auxiliar para exibir resultados no formato desejado (Human ou Json)
+#-------------------------------------------------------------------------------
+function Write-Result {
+    param([Parameter(Mandatory = $true)][object]$Result)
 
-#--------------------------------------------------
-# 3. Validações iniciais
-#--------------------------------------------------
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    throw "Git nao encontrado no PATH."
-}
-
-if (-not (Test-Path $ghPath)) {
-    throw "GitHub CLI nao encontrado em: $ghPath"
-}
-
-if (-not (Test-Path $repoPath)) {
-    throw "Repositorio nao encontrado: $repoPath"
-}
-
-if (-not (Test-Path $worktreePath)) {
-    throw "Worktree do agente nao encontrado: $worktreePath"
-}
-
-# Confirma autenticacao GitHub
-Invoke-ExternalCommand -Command $ghPath -Arguments @(
-    "auth", "status"
-) -WorkingDirectory $repoPath | Out-Null
-
-# Identifica a branch atual
-$branchResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-    "branch", "--show-current"
-) -WorkingDirectory $worktreePath
-
-$branchName = ($branchResult.Output -join "").Trim()
-
-if (-not $branchName) {
-    throw "Nao foi possivel identificar a branch atual."
-}
-
-#--------------------------------------------------
-# 4. Validações específicas do agente
-#--------------------------------------------------
-$expectedPrefix = "agent/$Agent/"
-
-if (-not $branchName.StartsWith(
-    $expectedPrefix,
-    [System.StringComparison]::OrdinalIgnoreCase
-)) {
-    throw "A branch '$branchName' nao pertence ao agente '$Agent'."
-}
-
-# Verifica identidade Git
-$nameResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-    "config", "user.name"
-) -WorkingDirectory $worktreePath
-
-$emailResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-    "config", "user.email"
-) -WorkingDirectory $worktreePath
-
-$gitName = ($nameResult.Output -join "").Trim()
-$gitEmail = ($emailResult.Output -join "").Trim()
-
-if ($gitName -ne "Agent $Agent" -or $gitEmail -ne "agent-$Agent@agents.local") {
-    throw "Identidade Git inesperada. Verifique a configuracao do agente."
-}
-
-#--------------------------------------------------
-# 5. Exibe informações iniciais
-#--------------------------------------------------
-Write-Host ""
-Write-Host "Projeto: $ProjectName"
-Write-Host "Agente: $Agent"
-Write-Host "Branch: $branchName"
-Write-Host "Identidade: $gitName <$gitEmail>"
-Write-Host ""
-
-#--------------------------------------------------
-# 6. Verifica alterações e cria commit se necessário
-#--------------------------------------------------
-Write-Host "Verificando alteracoes..."
-
-$statusResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-    "status", "--porcelain"
-) -WorkingDirectory $worktreePath
-
-$changes = @(
-    $statusResult.Output |
-    Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
-)
-
-if ($changes.Count -gt 0) {
-    Write-Host ""
-    Write-Host "Arquivos com alteracoes:" -ForegroundColor Yellow
-
-    $changes | ForEach-Object {
-        Write-Host $_
+    if ($OutputFormat -eq 'Json') {
+        $Result | ConvertTo-Json -Depth 8 -Compress
+        return
     }
 
-    # Adiciona as alteracoes para preparar o commit
-    Invoke-ExternalCommand -Command "git" -Arguments @(
-        "add", "-A"
-    ) -WorkingDirectory $worktreePath | Out-Null
-
-    # Exibe o resumo do que sera commitado
-    $diffResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-        "diff", "--cached", "--stat"
-    ) -WorkingDirectory $worktreePath
-
-    Write-Host ""
-    Write-Host "Alteracoes preparadas para commit:" -ForegroundColor Cyan
-    $diffResult.Output | ForEach-Object {
-        Write-Host $_
+    if ($Result.success -and $Result.simulated) {
+        Write-Host "`n=== Simulação concluída: nenhuma alteração foi realizada ===" -ForegroundColor Yellow
     }
-
-    # Confirma se existem alteracoes preparadas
-    $stagedResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-        "diff", "--cached", "--quiet"
-    ) -WorkingDirectory $worktreePath -AllowFailure
-
-    if ($stagedResult.ExitCode -ne 1 -and $stagedResult.ExitCode -ne 0) {
-        throw "Nao foi possivel verificar as alteracoes preparadas."
+    elseif ($Result.success) {
+        Write-Host "`n=== Pull Request processado ===" -ForegroundColor Green
     }
-
-    if ($stagedResult.ExitCode -eq 1) {
-        Write-Host ""
-        $confirmation = Read-Host "Deseja criar o commit com essas alteracoes? (S/N)"
-
-        if ($confirmation -notmatch '^(S|s|SIM|sim)$') {
-            Write-Warning "Operacao cancelada. Nenhum commit foi criado."
-            return
+    else {
+        Write-Host "`n=== Falha ao criar Pull Request ===" -ForegroundColor Red
+        if (-not [string]::IsNullOrWhiteSpace([string]$Result.error)) {
+            Write-Host $Result.error -ForegroundColor Red
         }
+    }
 
-        Invoke-ExternalCommand -Command "git" -Arguments @(
-            "commit", "-m", $CommitMessage
-        ) -WorkingDirectory $worktreePath | Out-Null
-
-        Write-Host "Commit criado com sucesso." -ForegroundColor Green
+    Write-Host "Projeto:       $($Result.project)"
+    Write-Host "Agente:        $($Result.agent)"
+    Write-Host "Tarefa:        $($Result.task)"
+    Write-Host "Branch:        $($Result.branch)"
+    if ($Result.baseBranch) { Write-Host "Branch base:   $($Result.baseBranch)" }
+    if ($Result.commit) { Write-Host "Commit:        $($Result.commit)" }
+    if ($Result.pullRequestUrl) { Write-Host "Pull Request:  $($Result.pullRequestUrl)" }
+    if ($Result.pullRequestState) { Write-Host "Estado do PR:  $($Result.pullRequestState)" }
+    if ($Result.pushed -ne $null) { Write-Host "Push:          $($Result.pushed)" }
+    foreach ($warning in @($Result.warnings)) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$warning)) {
+            Write-Host "Aviso:         $warning" -ForegroundColor Yellow
+        }
     }
 }
-else {
-    Write-Host "Nenhuma alteracao local encontrada."
+
+#-------------------------------------------------------------------------------
+# Função auxiliar para verificar se um caminho é potencialmente sensível
+#-------------------------------------------------------------------------------
+function Test-SensitivePath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $normalized = $Path.Replace('\', '/')
+    $name = [System.IO.Path]::GetFileName($normalized)
+
+    if ($name -match '^\.env($|\.)' -and $name -notin @('.env.example', '.env.sample', '.env.template')) { return $true }
+    if ($name -match '(?i)(^|\.)credentials?(\.|$)|(^|\.)secrets?(\.|$)') { return $true }
+    if ($name -match '(?i)\.(pem|key|p12|pfx|keystore|jks)$') { return $true }
+    if ($normalized -match '(?i)(^|/)(secrets?|private-keys?)/') { return $true }
+
+    return $false
 }
 
-#--------------------------------------------------
-# 7. Atualiza a branch base e verifica commits novos
-#--------------------------------------------------
-Write-Host ""
-Write-Host "Atualizando branch base..."
+#-------------------------------------------------------------------------------
+# Função auxiliar para obter caminhos alterados no repositório Git
+#-------------------------------------------------------------------------------
+function Get-ChangedPaths {
+    param([Parameter(Mandatory = $true)][string]$GitCommand)
 
-Invoke-ExternalCommand -Command "git" -Arguments @(
-    "fetch",
-    "origin",
-    "+refs/heads/${BaseBranch}:refs/remotes/origin/${BaseBranch}"
-) -WorkingDirectory $worktreePath | Out-Null
-
-$commitResult = Invoke-ExternalCommand -Command "git" -Arguments @(
-    "rev-list",
-    "--count",
-    "origin/${BaseBranch}..HEAD"
-) -WorkingDirectory $worktreePath
-
-$commitCount = [int](($commitResult.Output -join "").Trim())
-
-if ($commitCount -eq 0) {
-    throw "Nao existem commits novos em relacao a origin/$BaseBranch."
+    $status = Invoke-ExternalCommand -Command $GitCommand -Arguments @('status', '--porcelain=v1', '--untracked-files=all')
+    $lines = @($status.Output -split "`r?`n" | Where-Object { $_.Length -ge 4 })
+    $paths = foreach ($line in $lines) {
+        $path = $line.Substring(3).Trim()
+        if ($path -match ' -> ') { $path = ($path -split ' -> ', 2)[-1] }
+        $path
+    }
+    return @($paths)
 }
 
-Write-Host "Commits encontrados: $commitCount" -ForegroundColor Green
-
-#--------------------------------------------------
-# 8. Envia a branch para o GitHub e cria o Pull Request
-#--------------------------------------------------
-Write-Host ""
-Write-Host "Enviando branch para o GitHub..."
-
-Invoke-ExternalCommand -Command "git" -Arguments @(
-    "push", "-u", "origin", $branchName
-) -WorkingDirectory $worktreePath | Out-Null
-
-Write-Host "Push realizado com sucesso." -ForegroundColor Green
-
-# Verifica se ja existe um PR aberto
-Write-Host ""
-Write-Host "Verificando Pull Requests existentes..."
-
-$existingPr = Invoke-ExternalCommand -Command $ghPath -Arguments @(
-    "pr", "list",
-    "--head", $branchName,
-    "--state", "open",
-    "--json", "url",
-    "--limit", "1"
-) -WorkingDirectory $repoPath
-
-$existingPrData = ($existingPr.Output -join "`n") | ConvertFrom-Json
-
-if ($existingPrData.Count -gt 0) {
-    $existingUrl = $existingPrData[0].url
-
-    Write-Warning "Ja existe um Pull Request aberto para esta branch."
-    Write-Host "PR existente: $existingUrl"
-
-    return
+$result = [ordered]@{
+    success             = $false
+    simulated           = [bool]$WhatIfPreference
+    project             = $ProjectName
+    agent               = $Agent
+    task                = $Task
+    branch              = $ExpectedBranch
+    baseBranch          = $null
+    commit              = $null
+    pullRequestUrl      = $null
+    pullRequestState    = $null
+    existingPullRequest = $false
+    pushed              = $null
+    committedThisRun    = $false
+    warnings            = @()
+    error               = $null
+    stage               = 'Inicialização'
 }
 
-# Cria o Pull Request
-Write-Host ""
-Write-Host "Criando Pull Request..."
+try {
+    # Identificação do repositório e validações iniciais
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+    if (-not $gitCommand) { throw 'Git não foi encontrado no PATH.' }
+    $ghCommand = Get-Command gh -ErrorAction SilentlyContinue
+    if (-not $ghCommand) { throw 'GitHub CLI (gh) não foi encontrado no PATH.' }
 
-$prResult = Invoke-ExternalCommand -Command $ghPath -Arguments @(
-    "pr", "create",
-    "--base", $BaseBranch,
-    "--head", $branchName,
-    "--title", $Title,
-    "--body", $Body
-) -WorkingDirectory $repoPath
+    $git = $gitCommand.Source
+    $gh = $ghCommand.Source
 
-$prUrl = ($prResult.Output -join "`n").Trim()
+    $result.stage = 'Identificação do repositório'
+    $repoResult = Invoke-ExternalCommand -Command $git -Arguments @('rev-parse', '--show-toplevel')
+    $repoRoot = $repoResult.Output
+    if (-not (Test-Path -LiteralPath $repoRoot -PathType Container)) {
+        throw 'Não foi possível identificar a raiz da Worktree/repositório.'
+    }
 
-#--------------------------------------------------
-# 9. Exibe informações finais
-#--------------------------------------------------
-Write-Host ""
-Write-Host "=== Pull Request criado ===" -ForegroundColor Green
-Write-Host "Projeto: $ProjectName"
-Write-Host "Agente: $Agent"
-Write-Host "Branch: $branchName"
-Write-Host "Base: $BaseBranch"
-Write-Host "Commits: $commitCount"
-Write-Host "URL: $prUrl"
-Write-Host ""
-Write-Host "O merge continua sendo responsabilidade do desenvolvedor."
+    $result.stage = 'Validação da branch'
+    $branchResult = Invoke-ExternalCommand -Command $git -Arguments @('branch', '--show-current')
+    $currentBranch = $branchResult.Output
+    if ($currentBranch -ne $ExpectedBranch) {
+        throw "A branch atual é '$currentBranch', mas era esperada '$ExpectedBranch'. Execute o script dentro da Worktree correta."
+    }
+
+    $result.stage = 'Autenticação GitHub'
+    $authResult = Invoke-ExternalCommand -Command $gh -Arguments @('auth', 'status') -AllowFailure
+    if ($authResult.ExitCode -ne 0) {
+        throw "GitHub CLI não está autenticado. Execute 'gh auth login'.`n$($authResult.Output)"
+    }
+
+    if (-not $BaseBranch) {
+        $remoteHead = Invoke-ExternalCommand -Command $git -Arguments @('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') -AllowFailure
+        if ($remoteHead.ExitCode -eq 0 -and $remoteHead.Output -match '^origin/(.+)$') {
+            $BaseBranch = $Matches[1]
+        }
+        else {
+            $repoInfo = Invoke-ExternalCommand -Command $gh -Arguments @('repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name')
+            $BaseBranch = $repoInfo.Output
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($BaseBranch)) {
+        throw 'Não foi possível determinar a branch base do Pull Request.'
+    }
+    $result.baseBranch = $BaseBranch
+
+    if (-not $CommitMessage) { $CommitMessage = "chore(agent): $Agent - $Task" }
+    if (-not $PullRequestTitle) { $PullRequestTitle = "[$Agent][$Task] $ProjectName" }
+
+    $result.stage = 'Verificação de alterações'
+    $changedPaths = @(Get-ChangedPaths -GitCommand $git)
+    $sensitivePaths = @($changedPaths | Where-Object { Test-SensitivePath -Path $_ })
+    if ($sensitivePaths.Count -gt 0) {
+        throw "Foram encontrados arquivos potencialmente sensíveis. Remova-os do conjunto de alterações antes de continuar: $($sensitivePaths -join ', ')"
+    }
+
+    $stagedCheck = Invoke-ExternalCommand -Command $git -Arguments @('diff', '--cached', '--quiet') -AllowFailure
+    if ($stagedCheck.ExitCode -gt 1) {
+        throw "Não foi possível verificar o staging do Git: $($stagedCheck.Output)"
+    }
+
+    if ($WhatIfPreference) {
+        $result.success = $true
+        $result.simulated = $true
+        if ($changedPaths.Count -gt 0) {
+            $result.warnings += "Seria criado um commit com as alterações atuais e depois executado push e criação/verificação do PR. Arquivos: $($changedPaths -join ', ')"
+        }
+        else {
+            $result.warnings += "Nenhuma alteração local pendente. O script verificaria commits existentes, faria push se necessário e criaria/verificaria o PR."
+        }
+        Write-Result -Result ([pscustomobject]$result)
+        return
+    }
+
+    if ($Mode -eq 'Interactive') {
+        if ($changedPaths.Count -gt 0) {
+            Write-Host "`nArquivos que serão incluídos:" -ForegroundColor Cyan
+            $changedPaths | ForEach-Object { Write-Host "  $_" }
+        }
+        else {
+            Write-Host "`nNenhuma alteração local pendente. O script continuará a partir dos commits já existentes." -ForegroundColor Yellow
+        }
+        Write-Host "`nBranch: $ExpectedBranch"
+        Write-Host "Destino: $BaseBranch"
+        if ($changedPaths.Count -gt 0) { Write-Host "Commit: $CommitMessage" }
+        $confirmation = Read-Host 'Deseja continuar com o push e a criação/verificação do Pull Request? (S/N)'
+        if ($confirmation -notmatch '^(S|SIM)$') { throw 'Operação cancelada pelo usuário.' }
+    }
+
+    # Cria commit com alterações locais, se houver
+    if ($changedPaths.Count -gt 0) {
+        $result.stage = 'Staging dos arquivos'
+        $null = Invoke-ExternalCommand -Command $git -Arguments @('add', '-A')
+
+        $stagedNames = Invoke-ExternalCommand -Command $git -Arguments @('diff', '--cached', '--name-only')
+        $stagedPaths = @($stagedNames.Output -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $sensitiveStaged = @($stagedPaths | Where-Object { Test-SensitivePath -Path $_ })
+        if ($sensitiveStaged.Count -gt 0) {
+            $null = Invoke-ExternalCommand -Command $git -Arguments @('reset')
+            throw "Arquivos potencialmente sensíveis foram staged; o staging foi desfeito. Revise: $($sensitiveStaged -join ', ')"
+        }
+        if ($stagedPaths.Count -gt 0) {
+            $result.stage = 'Criação do commit'
+            $null = Invoke-ExternalCommand -Command $git -Arguments @('commit', '-m', $CommitMessage)
+            $result.committedThisRun = $true
+        }
+    }
+
+    $commitResult = Invoke-ExternalCommand -Command $git -Arguments @('rev-parse', '--short', 'HEAD')
+    $result.commit = $commitResult.Output
+
+    $result.stage = 'Atualização da branch base (fetch)'
+    $fetchResult = Invoke-ExternalCommand -Command $git -Arguments @('fetch', 'origin', $BaseBranch)
+    if (-not [string]::IsNullOrWhiteSpace($fetchResult.Output)) {
+        $result.warnings += "Atualização da referência origin/${BaseBranch}: $($fetchResult.Output -replace "`r?`n", ' | ')"
+    }
+
+    $result.stage = 'Verificação de commits à frente'
+    $aheadResult = Invoke-ExternalCommand -Command $git -Arguments @('rev-list', '--count', "origin/$BaseBranch..HEAD")
+    $aheadCount = 0
+    if (-not [int]::TryParse($aheadResult.Output, [ref]$aheadCount)) {
+        throw "Não foi possível interpretar a quantidade de commits à frente de origin/$BaseBranch. Retorno: '$($aheadResult.Output)'"
+    }
+    if ($aheadCount -le 0) {
+        throw "A branch '$ExpectedBranch' não possui commits à frente de origin/$BaseBranch. Não há conteúdo novo para abrir o Pull Request."
+    }
+
+    # Executa push da branch atual para o repositório remoto, criando a referência remota se necessário.
+    $result.stage = 'Envio da branch (push)'
+    $pushResult = Invoke-ExternalCommand -Command $git -Arguments @('push', '--set-upstream', 'origin', $ExpectedBranch)
+    $result.pushed = $true
+    if (-not [string]::IsNullOrWhiteSpace($pushResult.Output)) {
+        $result.warnings += "Retorno do push: $($pushResult.Output -replace "`r?`n", ' | ')"
+    }
+
+    $result.stage = 'Verificação de Pull Request existente'
+    $existingResult = Invoke-ExternalCommand -Command $gh -Arguments @('pr', 'list', '--head', $ExpectedBranch, '--state', 'all', '--json', 'number,url,state', '--jq', '.[0] // empty')
+    if (-not [string]::IsNullOrWhiteSpace($existingResult.Output)) {
+        $existing = $existingResult.Output | ConvertFrom-Json
+        $result.pullRequestUrl = $existing.url
+        $result.pullRequestState = $existing.state
+        $result.existingPullRequest = $true
+        $result.success = $true
+        $result.warnings += 'Já existe um Pull Request para esta branch; nenhum PR duplicado foi criado.'
+    }
+    else {
+        $result.stage = 'Criação do Pull Request'
+        $prResult = Invoke-ExternalCommand -Command $gh -Arguments @('pr', 'create', '--base', $BaseBranch, '--head', $ExpectedBranch, '--title', $PullRequestTitle, '--body', $PullRequestBody)
+        $result.pullRequestUrl = $prResult.Output
+        $result.pullRequestState = 'OPEN'
+        $result.success = $true
+    }
+}
+catch {
+    $result.error = "Etapa: $($result.stage)`n$($_.Exception.Message)"
+}
+
+Write-Result -Result ([pscustomobject]$result)
+if (-not $result.success) { exit 1 }
