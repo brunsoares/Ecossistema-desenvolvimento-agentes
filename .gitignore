@@ -2,3 +2,5 @@
 !/Projetos/README.MD
 /Worktrees/**
 !/Worktrees/README.MD
+/DevFlow/tasks/**
+/DevFlow/logs/**
