@@ -77,6 +77,7 @@ function Test-OpenCode {
         Test-OpenCodeEnvironment
 
         return [PSCustomObject]@{
+            Available = $true
             Path    = $OpenCodeCommand.Source
             Version = ($Version -join " ").Trim()
         }
@@ -93,11 +94,38 @@ function Test-OpenCodeEnvironment {
     $ConfigPath = Join-Path $HOME ".config/opencode/opencode.json"
 
     if (!(Test-Path $ConfigPath)) {
-        Write-Warning "Configuração global do OpenCode não encontrada: $ConfigPath"
+        Write-Warning "Configuracao global do OpenCode não encontrada: $ConfigPath"
         return $false
     }
 
-    Write-Host "Configuração global do OpenCode encontrada: $ConfigPath"
+    Write-Host "Configuracao global do OpenCode encontrada: $ConfigPath"
     return $true
 }
+
+
+#--------------------------------------------------------------
+# Função utiltária para testar se o módulo BurntToast está disponível
+#--------------------------------------------------------------
+function Test-Notification {
+    $Module = Get-Module -ListAvailable -Name BurntToast |
+        Select-Object -First 1
+
+    if (!$Module) {
+        throw "Modulo BurntToast nao encontrado. Instale com: Install-Module BurntToast -Scope CurrentUser"
+    }
+
+    try {
+        Import-Module BurntToast -ErrorAction Stop
+    }
+    catch {
+        throw "Falha ao carregar o modulo BurntToast: $($_.Exception.Message)"
+    }
+
+    return [PSCustomObject]@{
+        Available = $true
+        Name      = $Module.Name
+        Version   = $Module.Version.ToString()
+    }
+}
+
 

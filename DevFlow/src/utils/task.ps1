@@ -119,13 +119,20 @@ function Update-Task {
 
         [string]$Status,
         [string]$WorktreePath,
-        [string]$Branch
+        [string]$Branch,
+
+        [int]$WorkerProcessId,
+        [string]$StartedAt,
+        [string]$FinishedAt,
+        [Nullable[int]]$ExitCode,
+        [string]$LogPath,
+        [string]$Error
     )
 
     $FilePath = Join-Path $TasksPath "$TaskId.json"
 
     if (!(Test-Path $FilePath)) {
-    throw "Tarefa não encontrada: $TaskId"
+        throw "Tarefa não encontrada: $TaskId"
     }
 
     $Task = Get-Content $FilePath -Raw | ConvertFrom-Json
@@ -142,12 +149,48 @@ function Update-Task {
         $Task.branch = $Branch
     }
 
-    $Task.updatedAt = Get-Date -Format "yyyy-MM-ddTHH:mm:ss"
+    if (!$Task.execution) {
+        $Task | Add-Member -MemberType NoteProperty -Name execution -Value ([PSCustomObject]@{})
+    }
+
+    $ExecutionFields = @(
+        'WorkerProcessId',
+        'StartedAt',
+        'FinishedAt',
+        'ExitCode',
+        'LogPath',
+        'Error'
+    )
+
+    foreach ($Field in $ExecutionFields) {
+        if ($PSBoundParameters.ContainsKey($Field)) {
+            $PropertyName = switch ($Field) {
+                'WorkerProcessId' { 'workerProcessId' }
+                'StartedAt'       { 'startedAt' }
+                'FinishedAt'      { 'finishedAt' }
+                'ExitCode'        { 'exitCode' }
+                'LogPath'         { 'logPath' }
+                'Error'           { 'error' }
+            }
+
+            if ($Task.execution.PSObject.Properties[$PropertyName]) {
+                $Task.execution.$PropertyName = $PSBoundParameters[$Field]
+            }
+            else {
+                $Task.execution | Add-Member `
+                    -MemberType NoteProperty `
+                    -Name $PropertyName `
+                    -Value $PSBoundParameters[$Field]
+            }
+        }
+    }
+
+    $Task.updatedAt = Get-Date -Format "o"
 
     $TempPath = "$FilePath.tmp"
 
     $Task | ConvertTo-Json -Depth 5 |
-    Set-Content -Path $TempPath -Encoding UTF8
+        Set-Content -Path $TempPath -Encoding UTF8
 
     Move-Item -Path $TempPath -Destination $FilePath -Force
 

@@ -23,10 +23,7 @@ $DevFlowRoot = $PSScriptRoot
 . (Join-Path $DevFlowRoot "src/service/worktree-service.ps1")
 . (Join-Path $DevFlowRoot "src/service/opencode-service.ps1")
 $TasksPath = Join-Path $DevFlowRoot "tasks"
-$OpenCode = Test-OpenCode
-
-Write-Host "OpenCode encontrado: $($OpenCode.Path)"
-Write-Host "Versão: $($OpenCode.Version)"
+$LogsPath = Join-Path $DevFlowRoot "logs"
 
 #--------------------------------------------------------------
 # Execução do comando selecionado
@@ -58,45 +55,63 @@ switch ($Command) {
         Write-Host "Modelo: $($Task.model)"
         Write-Host "Status: $($Task.status)"
         Write-Host "Arquivo: $TasksPath\$($Task.id).json"
-
+ 
         try {
-            # Preparar o ambiente para a tarefa
-            Write-Host "`nPreparando ambiente..."
+            # Preparar diretório de logs
+            if (!(Test-Path $LogsPath)) {
+                New-Item -ItemType Directory -Path $LogsPath -Force | Out-Null
+            }
 
-            $Worktree = New-TaskWorktree `
-                -ProjectName $Task.project `
-                -Agent $Task.agent `
-                -TaskId $Task.id
+            $LogPath = Join-Path $LogsPath "$($Task.id).log"
+            $ErrorLogPath = Join-Path $LogsPath "$($Task.id)-error.log"
 
+            $WorkerPath = Join-Path $DevFlowRoot "src/service/task-worker.ps1"
+
+            # Atualizar status
             $Task = Update-Task `
                 -TasksPath $TasksPath `
                 -TaskId $Task.id `
-                -WorktreePath $Worktree.worktreePath `
-                -Branch $Worktree.branch
+                -Status "Queued"
 
-            Write-Host "`n=== Ambiente preparado com sucesso ===" -ForegroundColor Green
-            Write-Host "Tarefa:    $($Task.id)"
-            Write-Host "Agente:    $($Task.agent)"
-            Write-Host "Branch:    $($Task.branch)"
-            Write-Host "Worktree:  $($Task.worktreePath)"
-            Write-Host "Status:    $($Task.status)"
+            Write-Host "`nIniciando tarefa em segundo plano..."
 
-            # Inicia o OpenCode com os parâmetros fornecidos
-            Write-Host "`nIniciando agente..."
-            $ExecutionResult = Start-OpenCode `
-                -WorktreePath $Task.worktreePath `
-                -Model $Task.model `
-                -Description $Task.description
+            # Argumentos do processo independente
+            $WorkerArguments = @(
+                "-NoProfile"
+                "-ExecutionPolicy"
+                "Bypass"
+                "-File"
+                "`"$WorkerPath`""
+                "-TaskId"
+                $Task.id
+                "-TasksPath"
+                "`"$TasksPath`""
+                "-DevFlowRoot"
+                "`"$DevFlowRoot`""
+            )
 
-            if ($ExecutionResult.Success) {
-                $Task = Update-Task `
-                    -TasksPath $TasksPath `
-                    -TaskId $Task.id `
-                    -Status "Completed"
+            # Iniciar processo independente
+            $WorkerProcess = Start-Process `
+                -FilePath "powershell.exe" `
+                -ArgumentList $WorkerArguments `
+                -WorkingDirectory $DevFlowRoot `
+                -WindowStyle Hidden `
+                -RedirectStandardOutput $LogPath `
+                -RedirectStandardError $ErrorLogPath `
+                -PassThru
 
-                Write-Host "`nTarefa concluida com sucesso!" -ForegroundColor Green
-                Write-Host "Status: $($Task.status)"
-            }
+            # Registrar PID e log
+            $Task = Update-Task `
+                -TasksPath $TasksPath `
+                -TaskId $Task.id `
+                -WorkerProcessId $WorkerProcess.Id `
+                -LogPath $LogPath
+
+            Write-Host "`n=== Tarefa iniciada ===" -ForegroundColor Green
+            Write-Host "ID: $($Task.id)"
+            Write-Host "PID: $($WorkerProcess.Id)"
+            Write-Host "Status: $($Task.status)"
+            Write-Host "Log: $LogPath"
         }
         catch {
             $OriginalError = $_.Exception.Message
@@ -105,13 +120,14 @@ switch ($Command) {
                 Update-Task `
                     -TasksPath $TasksPath `
                     -TaskId $Task.id `
-                    -Status "Failed" | Out-Null
+                    -Status "Failed" `
+                    -Error $OriginalError | Out-Null
             }
             catch {
-                Write-Warning "Nao foi possivel atualizar o status da tarefa: $($_.Exception.Message)"
+                Write-Warning "Falha ao atualizar tarefa: $($_.Exception.Message)"
             }
 
-            Write-Host "`nFalha na preparacao ou inicializacao do agente." -ForegroundColor Red
+            Write-Host "`nFalha ao iniciar tarefa." -ForegroundColor Red
             Write-Host $OriginalError -ForegroundColor Red
         }
     }
@@ -132,5 +148,20 @@ switch ($Command) {
 
     'help' {
         Show-Help
+        #--------------------------------------------------------------
+        # Verificação do ambiente
+        #--------------------------------------------------------------
+        Write-Host "`n=== Ambiente DevFlow - Externo ==="
+
+        $OpenCode = Test-OpenCode
+        $Notification = Test-Notification
+        Write-Host "OpenCode disponivel: $($OpenCode.Available)"
+        Write-Host "OpenCode encontrado: $($OpenCode.Path)"
+        Write-Host "Versao: $($OpenCode.Version)"
+        Write-Host "`n"
+        Write-Host "Notificacoes disponiveis: $($Notification.Available)"
+        Write-Host "Modulo: $($Notification.Name)"
+        Write-Host "Versao: $($Notification.Version)"
+        Write-Host "`n ================================="
     }
 }
