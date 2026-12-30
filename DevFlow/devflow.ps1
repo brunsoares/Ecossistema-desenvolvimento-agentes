@@ -1,4 +1,4 @@
-#--------------------------------------------------------------
+﻿#--------------------------------------------------------------
 # DevFlow - Script principal
 #--------------------------------------------------------------
 [CmdletBinding()]
@@ -14,10 +14,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 # Configuração de codificação
-[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-
+[Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$OutputEncoding = [Console]::OutputEncoding
 #--------------------------------------------------------------
 # Configuração do caminho do DevFlow e importação de funções utilitárias
 #--------------------------------------------------------------

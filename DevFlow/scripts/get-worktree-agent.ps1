@@ -1,4 +1,4 @@
-# ------------------------------------------------------------
+﻿# ------------------------------------------------------------
 # Busca informações sobre as Worktrees de um projeto, filtrando por agente e tarefa.
 #
 # Pode ser executado manualmente (Human) ou pelo DevFlow (Json).
