@@ -1,6 +1,5 @@
-
 #--------------------------------------------------------------
-# Função utiltária para enviar notificações de tarefas - Externo - BurntToast
+# Função utilitária para enviar notificações de tarefas - BurntToast
 #--------------------------------------------------------------
 function Send-TaskNotification {
     param(
@@ -14,7 +13,8 @@ function Send-TaskNotification {
         [Parameter(Mandatory = $true)]
         [string]$Model,
 
-        [string]$Description
+        [string]$Description,
+        [string]$PullRequestUrl
     )
 
     try {
@@ -38,7 +38,24 @@ function Send-TaskNotification {
             $Message += "`n$Description"
         }
 
-        New-BurntToastNotification -Text $Title, $Message
+        # Notificação com abertura do Pull Request
+        if ($PullRequestUrl) {
+            $Text1 = New-BTText -Content $Title
+            $Text2 = New-BTText -Content $Message
+
+            $Binding = New-BTBinding -Children $Text1, $Text2
+            $Visual = New-BTVisual -BindingGeneric $Binding
+
+            $Content = New-BTContent `
+                -Visual $Visual `
+                -ActivationType Protocol `
+                -Launch $PullRequestUrl
+
+            Submit-BTNotification -Content $Content
+        }
+        else {
+            New-BurntToastNotification -Text $Title, $Message
+        }
     }
     catch {
         Write-Warning "Nao foi possivel enviar a notificacao: $($_.Exception.Message)"

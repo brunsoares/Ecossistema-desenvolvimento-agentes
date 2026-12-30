@@ -131,19 +131,94 @@ switch ($Command) {
             Write-Host $OriginalError -ForegroundColor Red
         }
     }
-
+    
     'list' {
-        Write-Host "Comando LIST selecionado."
+        $Tasks = Get-Tasks -TasksPath $TasksPath
+
+        if ($Tasks.Count -eq 0) {
+            Write-Host "Nenhuma tarefa encontrada."
+            break
+        }
+
+        Write-Host "`n=== Tarefas registradas ===" -ForegroundColor Cyan
+
+        $Tasks |
+            Select-Object `
+                @{Name = "ID"; Expression = { $_.id } },
+                @{Name = "Projeto"; Expression = { $_.project } },
+                @{Name = "Agente"; Expression = { $_.agent } },
+                @{Name = "Modelo"; Expression = { $_.model } },
+                @{Name = "Status"; Expression = { $_.status } },
+                @{Name = "Criada em"; Expression = { $_.createdAt } } |
+            Format-Table -AutoSize
     }
 
     'show' {
-        Write-Host "Comando SHOW selecionado."
-        Write-Host "ID: $Id"
+        if ([string]::IsNullOrWhiteSpace($Id)) {
+            throw "Informe o ID da tarefa. Exemplo: devflow.ps1 show -Id TASK-006"
+        }
+
+        $Task = Get-Task `
+            -TasksPath $TasksPath `
+            -TaskId $Id
+
+        Write-Host "`n=== Detalhes da tarefa ===" -ForegroundColor Cyan
+
+        Write-Host "`nIdentificacao"
+        Write-Host "ID:          $($Task.id)"
+        Write-Host "Projeto:     $($Task.project)"
+        Write-Host "Agente:      $($Task.agent)"
+        Write-Host "Modelo:      $($Task.model)"
+        Write-Host "Status:      $($Task.status)"
+
+        Write-Host "`nDescricao"
+        Write-Host $Task.description
+
+        Write-Host "`nAmbiente"
+        Write-Host "Projeto:     $($Task.projectPath)"
+        Write-Host "Worktree:    $($Task.worktreePath)"
+        Write-Host "Branch:      $($Task.branch)"
+
+        Write-Host "`nDatas"
+        Write-Host "Criada em:   $($Task.createdAt)"
+        Write-Host "Atualizada:  $($Task.updatedAt)"
+
+        Write-Host "`nExecucao"
+
+        if ($Task.execution) {
+            Write-Host "PID:         $($Task.execution.workerProcessId)"
+            Write-Host "Iniciada em: $($Task.execution.startedAt)"
+            Write-Host "Finalizada:  $($Task.execution.finishedAt)"
+            Write-Host "Exit Code:   $($Task.execution.exitCode)"
+            Write-Host "Log:         $($Task.execution.logPath)"
+
+            if ($Task.execution.error) {
+                Write-Host "Erro:        $($Task.execution.error)" -ForegroundColor Red
+            }
+        }
+        else {
+            Write-Host "Informacoes de execucao ainda nao disponiveis."
+        }
     }
 
     'cancel' {
-        Write-Host "Comando CANCEL selecionado."
-        Write-Host "ID: $Id"
+        if ([string]::IsNullOrWhiteSpace($Id)) {
+            throw "Informe o ID da tarefa. Exemplo: devflow.ps1 cancel -Id TASK-006"
+        }
+
+        try {
+            $Task = Stop-DevFlowTask `
+                -TasksPath $TasksPath `
+                -TaskId $Id
+
+            Write-Host "`nTarefa cancelada com sucesso" -ForegroundColor Green
+            Write-Host "ID: $($Task.id)"
+            Write-Host "Status: $($Task.status)"
+        }
+        catch {
+            Write-Host "`nFalha ao cancelar tarefa." -ForegroundColor Red
+            Write-Host $_.Exception.Message -ForegroundColor Red
+        }
     }
 
     'help' {
