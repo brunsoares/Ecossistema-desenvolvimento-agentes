@@ -17,7 +17,7 @@ param(
     [string]$ProjectName,
 
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')]
+    [ValidatePattern('^[a-zA-Z0-9._-]+$')]
     [string]$Agent,
 
     [Parameter(Mandatory = $true)]
@@ -60,7 +60,7 @@ function Write-Result {
         Write-Host "Tarefa:        $($Result.task)"
         Write-Host "Branch:        $($Result.branch)"
         Write-Host "Branch base:   $($Result.baseBranch)"
-        Write-Host "Diretorio:     $($Result.worktreePath)"
+        Write-Host "Diretório:     $($Result.worktreePath)"
         return
     }
 
@@ -71,7 +71,7 @@ function Write-Result {
         Write-Host "Tarefa:        $($Result.task)"
         Write-Host "Branch:        $($Result.branch)"
         Write-Host "Branch base:   $($Result.baseBranch)"
-        Write-Host "Diretorio:     $($Result.worktreePath)"
+        Write-Host "Diretório:     $($Result.worktreePath)"
         Write-Host "Identidade:    $($Result.gitIdentity.name) <$($Result.gitIdentity.email)>"
     }
     else {
@@ -99,7 +99,7 @@ function Invoke-Git {
     )
 
     if (-not (Test-Path $Path -PathType Container)) {
-        throw "Diretorio Git nao encontrado: $Path"
+        throw "Diretório Git não encontrado: $Path"
     }
 
     $previousPreference = $ErrorActionPreference
@@ -193,11 +193,11 @@ try {
 
     # Validações iniciais
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        throw 'Git nao encontrado no PATH.'
+        throw 'Git não encontrado no PATH.'
     }
 
     if (-not (Test-Path $repositoryPath -PathType Container)) {
-        throw "Diretorio do repositorio nao encontrado: $repositoryPath"
+        throw "Diretório do repositório não encontrado: $repositoryPath"
     }
 
     $repoRoot = Get-GitText -Path $repositoryPath -Arguments @('rev-parse', '--show-toplevel')
@@ -209,10 +209,10 @@ try {
         $expectedRoot,
         [System.StringComparison]::OrdinalIgnoreCase
     )) {
-        throw "O diretorio especificado nao e a raiz do repositorio Git: $repositoryPath"
+        throw "O diretório especificado não e a raiz do repositório Git: $repositoryPath"
     }
 
-    # Resolve a branch base. Se nao for fornecida, tenta determinar a branch padrao do remoto.
+    # Resolve a branch base. Se não for fornecida, tenta determinar a branch padrao do remoto.
     if ([string]::IsNullOrWhiteSpace($BaseBranch)) {
         $remoteHead = Invoke-Git -Path $repositoryPath -Arguments @(
             'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'
@@ -228,7 +228,7 @@ try {
         }
 
         if ([string]::IsNullOrWhiteSpace($resolvedBaseBranch)) {
-            throw 'Nao foi possivel identificar a branch base. Informe -BaseBranch explicitamente.'
+            throw 'Não foi possível identificar a branch base. Informe -BaseBranch explicitamente.'
         }
     }
     else {
@@ -258,7 +258,7 @@ try {
 
     # Validaçoes de pré-existência de Worktree e branch
     if (Test-Path -LiteralPath $worktreePath) {
-        throw "Diretorio da Worktree ja existe: $worktreePath"
+        throw "Diretório da Worktree já existe: $worktreePath"
     }
 
     $branchCheck = Invoke-Git -Path $repositoryPath -Arguments @(
@@ -266,7 +266,7 @@ try {
     ) -AllowFailure
 
     if ($branchCheck.ExitCode -eq 0) {
-        throw "A branch '$branchName' ja existe no repositorio."
+        throw "A branch '$branchName' já existe no repositório."
     }
 
     if ($branchCheck.ExitCode -ne 1) {
@@ -278,7 +278,7 @@ try {
     ) -AllowFailure
 
     if ($branchValidation.ExitCode -ne 0) {
-        throw "Nome de branch invalido: $branchName"
+        throw "Nome de branch inválido: $branchName"
     }
 
     # Criação da Worktree e configuração da identidade Git
@@ -312,7 +312,7 @@ try {
         if ($configuredName -ne $agentDisplayName -or
             $configuredEmail -ne $agentEmail -or
             $currentBranch -ne $branchName) {
-            throw "Validacao final da Worktree falhou. Nome='$configuredName'; Email='$configuredEmail'; Branch='$currentBranch'."
+            throw "Validação final da Worktree falhou. Nome='$configuredName'; Email='$configuredEmail'; Branch='$currentBranch'."
         }
 
         $result = [PSCustomObject]@{
@@ -332,7 +332,7 @@ try {
         }
 
         if ($OutputFormat -eq 'Human') {
-            Write-Host "`nWorktrees registradas no repositorio:" -ForegroundColor Cyan
+            Write-Host "`nWorktrees registradas no repositório:" -ForegroundColor Cyan
             & git -C $repositoryPath worktree list
         }
 
@@ -405,7 +405,7 @@ catch {
                 Remove-EmptyParentDirectories -Path $worktreePath -StopAt $worktreesRoot
             }
             catch {
-                # A limpeza de diretorios vazios e complementar
+                # A limpeza de diretórios vazios e complementar
             }
         }
         else {

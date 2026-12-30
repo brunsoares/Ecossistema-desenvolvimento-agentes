@@ -127,21 +127,21 @@ function Write-OutputResult {
 try {
     # Validações iniciais
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        throw 'Git nao encontrado no PATH.'
+        throw 'Git não encontrado no PATH.'
     }
 
     if (-not (Test-Path -LiteralPath $repoPath -PathType Container)) {
-        throw "Repositorio nao encontrado: $repoPath"
+        throw "Repositório não encontrado: $repoPath"
     }
 
     if (-not (Test-Path -LiteralPath (Join-Path $repoPath '.git'))) {
-        throw "O caminho informado nao parece ser um repositorio Git: $repoPath"
+        throw "O caminho informado não parece ser um repositório Git: $repoPath"
     }
 
     $mainPath = Get-NormalizedPath $repoPath
     $rawWorktrees = Invoke-Git -Path $repoPath -Arguments @('worktree', 'list', '--porcelain')
 
-    # Interpreta a saida de git worktree list
+    # Interpreta a saída de git worktree list
     $worktrees = [System.Collections.Generic.List[object]]::new()
     $currentWorktree = $null
 
@@ -185,7 +185,7 @@ try {
         $worktrees.Add($currentWorktree)
     }
 
-    # Monta relatorio com identificacao do agente e da tarefa
+    # Monta relatorio com identificação do agente e da tarefa
     $report = foreach ($worktree in $worktrees) {
         $currentPath = Get-NormalizedPath $worktree.Path
         $isMain = $currentPath.Equals($mainPath, [System.StringComparison]::OrdinalIgnoreCase)
@@ -213,14 +213,14 @@ try {
         }
 
         if (-not $directoryExists) {
-            $status = if ($worktree.Prunable) { 'Removivel (diretorio ausente)' } else { 'Diretorio ausente' }
+            $status = if ($worktree.Prunable) { 'Removivel (diretório ausente)' } else { 'Diretório ausente' }
             $pendingChanges = $null
         }
         else {
             $statusOutput = Invoke-Git -Path $currentPath -Arguments @('status', '--porcelain', '--untracked-files=all')
             $changes = @($statusOutput | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
             $pendingChanges = $changes.Count
-            $status = if ($pendingChanges -eq 0) { 'Limpo' } else { 'Alteracoes pendentes' }
+            $status = if ($pendingChanges -eq 0) { 'Limpo' } else { 'Alterações pendentes' }
         }
 
         [PSCustomObject]@{

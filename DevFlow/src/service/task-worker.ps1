@@ -14,6 +14,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Configuração de codificação
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 # Importar dependências
 . (Join-Path $DevFlowRoot "src/utils/project.ps1")
@@ -92,7 +96,7 @@ try {
         -Status "Delivering" `
         -ExitCode $ExecutionResult.ExitCode
 
-    Write-Host "OpenCode concluido. Iniciando entrega..."
+    Write-Host "OpenCode concluído. Iniciando entrega..."
 
     try {
         # Consultar Worktree
@@ -118,7 +122,7 @@ try {
             -Description $Task.description
 
         if (!$Delivery.success -or !$Delivery.pullRequestUrl) {
-            throw "O script nao confirmou a criacao do Pull Request."
+            throw "O script não confirmou a criação do Pull Request."
         }
 
         # Registrar informações da entrega
@@ -159,7 +163,7 @@ try {
         }
         catch {
             $DeliveryInfo.cleanupError = $_.Exception.Message
-            Write-Warning "PR criado, mas nao foi possivel remover a Worktree: $($_.Exception.Message)"
+            Write-Warning "PR criado, mas não foi possível remover a Worktree: $($_.Exception.Message)"
         }
 
         # Atualizar resultado final

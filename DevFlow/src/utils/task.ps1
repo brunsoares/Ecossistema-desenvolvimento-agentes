@@ -16,11 +16,11 @@ function Get-TaskInput {
     }
 
     if ([string]::IsNullOrWhiteSpace($Description)) {
-        $Description = Read-Host "Descricao"
+        $Description = Read-Host "Descrição"
     }
 
     if ([string]::IsNullOrWhiteSpace($Description)) {
-        throw "A descricao da tarefa deve ser informada."
+        throw "A descrição da tarefa deve ser informada."
     }
 
     $Agent = Get-AgentName -Model $Model
@@ -250,14 +250,14 @@ function Get-Task {
 
     # Valida se o diretório de tarefas existe
     if (!(Test-Path $TasksPath)) {
-        throw "Diretorio de tarefas nao encontrado: $TasksPath"
+        throw "Diretório de tarefas não encontrado: $TasksPath"
     }
 
     $FilePath = Join-Path $TasksPath "$TaskId.json"
 
     # Valida se o arquivo da tarefa existe
     if (!(Test-Path $FilePath)) {
-        throw "Tarefa nao encontrada: $TaskId"
+        throw "Tarefa não encontrada: $TaskId"
     }
 
     return Get-Content -Path $FilePath -Raw | ConvertFrom-Json
@@ -280,13 +280,13 @@ function Stop-DevFlowTask {
 
     # Valida status da tarefa antes de tentar cancelá-la
     if ($Task.status -notin @("Queued", "Running")) {
-        throw "A tarefa $TaskId nao pode ser cancelada. Status atual: $($Task.status)"
+        throw "A tarefa $TaskId não pode ser cancelada. Status atual: $($Task.status)"
     }
 
     $WorkerProcessId = $Task.execution.workerProcessId
 
     if (!$WorkerProcessId) {
-        throw "PID do Worker nao encontrado para a tarefa $TaskId."
+        throw "PID do Worker não encontrado para a tarefa $TaskId."
     }
 
     # Localizar e validar o processo antes de encerrá-lo
@@ -294,7 +294,7 @@ function Stop-DevFlowTask {
         -Filter "ProcessId = $WorkerProcessId"
 
     if (!$WorkerProcess) {
-        throw "Processo Worker nao encontrado. PID: $WorkerProcessId"
+        throw "Processo Worker não encontrado. PID: $WorkerProcessId"
     }
 
     $CommandLine = $WorkerProcess.CommandLine
@@ -303,14 +303,14 @@ function Stop-DevFlowTask {
         $CommandLine -notmatch "task-worker\.ps1" -or
         $CommandLine -notmatch [regex]::Escape($TaskId)
     ) {
-        throw "O processo encontrado nao corresponde ao Worker da tarefa $TaskId."
+        throw "O processo encontrado não corresponde ao Worker da tarefa $TaskId."
     }
 
     # Encerrar Worker e processos filhos, incluindo OpenCode
     & taskkill.exe /PID $WorkerProcessId /T /F | Out-Null
 
     if ($LASTEXITCODE -ne 0) {
-        throw "Nao foi possivel encerrar o processo Worker. PID: $WorkerProcessId"
+        throw "Não foi possível encerrar o processo Worker. PID: $WorkerProcessId"
     }
 
     # Registrar cancelamento
@@ -319,9 +319,7 @@ function Stop-DevFlowTask {
         -TaskId $TaskId `
         -Status "Cancelled" `
         -FinishedAt (Get-Date -Format "o") `
-        -Error "Tarefa cancelada pelo usuario."
+        -Error "Tarefa cancelada pelo usuário."
 
     return $Task
 }
-
-

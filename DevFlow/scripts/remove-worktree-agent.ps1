@@ -16,7 +16,7 @@ param(
     [string]$ProjectName,
 
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')]
+    [ValidatePattern('^[a-zA-Z0-9._-]+$')]
     [string]$Agent,
 
     [Parameter(Mandatory = $true)]
@@ -85,10 +85,10 @@ function Write-Result {
     }
 
     if ($Result.simulated) {
-        Write-Host "`n=== Simulacao concluida: nenhuma Worktree foi removida ===" -ForegroundColor Yellow
+        Write-Host "`n=== Simulação concluída: nenhuma Worktree foi removida ===" -ForegroundColor Yellow
     }
     elseif ($Result.success) {
-        Write-Host "`n=== Remocao finalizada ===" -ForegroundColor Green
+        Write-Host "`n=== Remoção finalizada ===" -ForegroundColor Green
     }
     else {
         Write-Host "`n=== Falha ao remover Worktree ===" -ForegroundColor Red
@@ -100,12 +100,12 @@ function Write-Result {
     Write-Host "Agente:        $($Result.agent)"
     Write-Host "Tarefa:        $($Result.task)"
     Write-Host "Branch:        $($Result.branch)"
-    Write-Host "Diretorio:     $($Result.worktreePath)"
+    Write-Host "Diretório:     $($Result.worktreePath)"
     if ($Result.branchRemoved -eq $true) {
         Write-Host 'Branch removida.' -ForegroundColor Green
     }
     elseif ($Result.branchRemoved -eq $false) {
-        Write-Host 'Branch preservada (nao foi possivel exclui-la com seguranca).' -ForegroundColor Yellow
+        Write-Host 'Branch preservada (não foi possível excluí-la com segurança).' -ForegroundColor Yellow
         if ($Result.branchRemovalError) { Write-Host $Result.branchRemovalError -ForegroundColor Yellow }
     }
 }
@@ -129,16 +129,16 @@ $result = [ordered]@{
 try {
     # Validações iniciais
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        throw 'Git nao encontrado no PATH.'
+        throw 'Git não encontrado no PATH.'
     }
     if (-not (Test-Path -LiteralPath $repoPath -PathType Container)) {
-        throw "Repositorio nao encontrado: $repoPath"
+        throw "Repositório não encontrado: $repoPath"
     }
     if (-not (Test-Path -LiteralPath (Join-Path $repoPath '.git'))) {
-        throw "O caminho informado nao parece ser um repositorio Git: $repoPath"
+        throw "O caminho informado não parece ser um repositório Git: $repoPath"
     }
     if (-not (Test-Path -LiteralPath $worktreePath -PathType Container)) {
-        throw "Diretorio da Worktree nao encontrado: $worktreePath"
+        throw "Diretório da Worktree não encontrado: $worktreePath"
     }
 
     $listResult = Invoke-Git -Path $repoPath -Arguments @('worktree', 'list', '--porcelain')
@@ -162,15 +162,15 @@ try {
     } | Select-Object -First 1
 
     if ($null -eq $target) {
-        throw 'O diretorio existe, mas nao esta registrado como Worktree neste repositorio.'
+        throw 'O diretório existe, mas não esta registrado como Worktree neste repositório.'
     }
 
     $result.branch = if ($target.Branch) { $target.Branch } else { 'Detached HEAD' }
 
-    # Bloqueia qualquer alteracao rastreada ou nao rastreada. Nada é descartado.
+    # Bloqueia qualquer alteração rastreada ou não rastreada. Nada é descartado.
     $status = Invoke-Git -Path $worktreePath -Arguments @('status', '--porcelain', '--untracked-files=all')
     if (@($status.Output | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
-        throw 'A Worktree possui alteracoes pendentes (incluindo arquivos nao rastreados). Faça commit ou stash e tente novamente. Nenhum arquivo foi removido.'
+        throw 'A Worktree possui alterações pendentes (incluindo arquivos não rastreados). Faça commit ou stash e tente novamente. Nenhum arquivo foi removido.'
     }
 
     $description = "Remover Worktree $($result.branch)"

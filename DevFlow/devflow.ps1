@@ -5,7 +5,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('run', 'list', 'show', 'cancel', 'help')]
-    [string]$Command = 'help',
+    [string]$Command = 'run',
 
     [string]$Model,
     [string]$Description,
@@ -13,6 +13,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Configuração de codificação
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 #--------------------------------------------------------------
 # Configuração do caminho do DevFlow e importação de funções utilitárias
@@ -22,6 +26,8 @@ $DevFlowRoot = $PSScriptRoot
 . (Join-Path $DevFlowRoot "src/utils/task.ps1")
 . (Join-Path $DevFlowRoot "src/service/worktree-service.ps1")
 . (Join-Path $DevFlowRoot "src/service/opencode-service.ps1")
+. (Join-Path $DevFlowRoot "src/service/ollama-service.ps1")
+. (Join-Path $DevFlowRoot "src/utils/menu.ps1")
 $TasksPath = Join-Path $DevFlowRoot "tasks"
 $LogsPath = Join-Path $DevFlowRoot "logs"
 
@@ -30,6 +36,23 @@ $LogsPath = Join-Path $DevFlowRoot "logs"
 #--------------------------------------------------------------
 switch ($Command) {
     'run' {
+        # Modo interativo quando modelo e descrição não foram informados
+        if (
+            [string]::IsNullOrWhiteSpace($Model) -and
+            [string]::IsNullOrWhiteSpace($Description)
+        ) {
+            $Model = Show-ModelMenu
+
+            do {
+                $Description = Read-Host "`nDescreva a tarefa que deseja delegar"
+
+                if ([string]::IsNullOrWhiteSpace($Description)) {
+                    Write-Host "A descrição não pode estar vazia." -ForegroundColor Yellow
+                }
+
+            } while ([string]::IsNullOrWhiteSpace($Description))
+        }
+
         $ProjectContext = Get-ProjectContext
         $TaskInput = Get-TaskInput `
             -Model $Model `
@@ -37,10 +60,10 @@ switch ($Command) {
 
         Write-Host "`n=== Resumo da tarefa ==="
         Write-Host "Projeto: $($ProjectContext.Name)"
-        Write-Host "Diretorio: $($ProjectContext.Path)"
+        Write-Host "Diretório: $($ProjectContext.Path)"
         Write-Host "Agente: $($TaskInput.Agent)"
         Write-Host "Modelo: $($TaskInput.Model)"
-        Write-Host "Descricao: $($TaskInput.Description)"
+        Write-Host "Descrição: $($TaskInput.Description)"
 
         # Gerar um novo ID de tarefa
         $Task = Save-Task `
@@ -164,14 +187,14 @@ switch ($Command) {
 
         Write-Host "`n=== Detalhes da tarefa ===" -ForegroundColor Cyan
 
-        Write-Host "`nIdentificacao"
+        Write-Host "`nIdentificação"
         Write-Host "ID:          $($Task.id)"
         Write-Host "Projeto:     $($Task.project)"
         Write-Host "Agente:      $($Task.agent)"
         Write-Host "Modelo:      $($Task.model)"
         Write-Host "Status:      $($Task.status)"
 
-        Write-Host "`nDescricao"
+        Write-Host "`nDescrição"
         Write-Host $Task.description
 
         Write-Host "`nAmbiente"
@@ -183,7 +206,7 @@ switch ($Command) {
         Write-Host "Criada em:   $($Task.createdAt)"
         Write-Host "Atualizada:  $($Task.updatedAt)"
 
-        Write-Host "`nExecucao"
+        Write-Host "`nExecução"
 
         if ($Task.execution) {
             Write-Host "PID:         $($Task.execution.workerProcessId)"
@@ -197,7 +220,7 @@ switch ($Command) {
             }
         }
         else {
-            Write-Host "Informacoes de execucao ainda nao disponiveis."
+            Write-Host "Informações de execução ainda não disponíveis."
         }
     }
 
@@ -230,13 +253,13 @@ switch ($Command) {
 
         $OpenCode = Test-OpenCode
         $Notification = Test-Notification
-        Write-Host "OpenCode disponivel: $($OpenCode.Available)"
+        Write-Host "OpenCode disponível: $($OpenCode.Available)"
         Write-Host "OpenCode encontrado: $($OpenCode.Path)"
-        Write-Host "Versao: $($OpenCode.Version)"
+        Write-Host "Versão: $($OpenCode.Version)"
         Write-Host "`n"
-        Write-Host "Notificacoes disponiveis: $($Notification.Available)"
-        Write-Host "Modulo: $($Notification.Name)"
-        Write-Host "Versao: $($Notification.Version)"
+        Write-Host "Notificações disponíveis: $($Notification.Available)"
+        Write-Host "Módulo: $($Notification.Name)"
+        Write-Host "Versão: $($Notification.Version)"
         Write-Host "`n ================================="
     }
 }

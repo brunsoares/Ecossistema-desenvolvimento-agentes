@@ -24,13 +24,13 @@ function Send-TaskNotification {
 
         switch ($Status) {
             "Completed" {
-                $Title = "DevFlow - $Model - Tarefa concluida"
-                $Message = "$TaskId foi concluida com sucesso."
+                $Title = "DevFlow - $Model - Tarefa concluída"
+                $Message = "$TaskId foi concluída com sucesso."
             }
 
             "Failed" {
                 $Title = "DevFlow - $Model - Falha na tarefa"
-                $Message = "$TaskId apresentou um erro durante a execucao."
+                $Message = "$TaskId apresentou um erro durante a execução."
             }
         }
 
@@ -58,6 +58,6 @@ function Send-TaskNotification {
         }
     }
     catch {
-        Write-Warning "Nao foi possivel enviar a notificacao: $($_.Exception.Message)"
+        Write-Warning "Não foi possível enviar a notificação: $($_.Exception.Message)"
     }
 }

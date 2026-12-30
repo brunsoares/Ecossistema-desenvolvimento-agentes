@@ -19,7 +19,7 @@ function Get-TaskWorktree {
     $ScriptPath = Join-Path $DevFlowRoot "scripts/get-worktree-agent.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
-        throw "Script de consulta da Worktree nao encontrado: $ScriptPath"
+        throw "Script de consulta da Worktree não encontrado: $ScriptPath"
     }
 
     try {
@@ -50,7 +50,7 @@ function Get-TaskWorktree {
         $ReturnedPath = [System.IO.Path]::GetFullPath($Worktree.Diretorio).TrimEnd('\', '/')
 
         if (!$ExpectedPath.Equals($ReturnedPath, [System.StringComparison]::OrdinalIgnoreCase)) {
-            throw "O caminho da Worktree consultada nao corresponde ao caminho registrado na tarefa."
+            throw "O caminho da Worktree consultada não corresponde ao caminho registrado na tarefa."
         }
 
         return $Worktree
@@ -72,7 +72,7 @@ function Test-TaskDelivery {
     if ($Worktree.DiretorioAusente) {
         return [PSCustomObject]@{
             CanDeliver = $false
-            Reason     = "Diretorio da Worktree nao encontrado."
+            Reason     = "Diretório da Worktree não encontrado."
         }
     }
 
@@ -114,11 +114,11 @@ function New-TaskDelivery {
     $ScriptPath = Join-Path $DevFlowRoot "scripts/new-agent-pull-request.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
-        throw "Script de criacao de PR nao encontrado: $ScriptPath"
+        throw "Script de criação de PR não encontrado: $ScriptPath"
     }
 
     if (!(Test-Path -LiteralPath $WorktreePath)) {
-        throw "Diretorio da Worktree nao encontrado: $WorktreePath"
+        throw "Diretório da Worktree não encontrado: $WorktreePath"
     }
 
     try {
@@ -166,15 +166,15 @@ function Remove-TaskWorktree {
         [PSCustomObject]$Delivery
     )
 
-    # Impedir remocao sem confirmacao da entrega
+    # Impedir remoção sem confirmação da entrega
     if (!$Delivery.success -or !$Delivery.pullRequestUrl) {
-        throw "A Worktree nao pode ser removida: PR nao confirmado."
+        throw "A Worktree não pode ser removida: PR não confirmado."
     }
 
     $ScriptPath = Join-Path $DevFlowRoot "scripts/remove-worktree-agent.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
-        throw "Script de remocao da Worktree nao encontrado: $ScriptPath"
+        throw "Script de remoção da Worktree não encontrado: $ScriptPath"
     }
 
     try {
@@ -196,5 +196,3 @@ function Remove-TaskWorktree {
         throw "Falha ao remover Worktree da tarefa ${TaskId}: $($_.Exception.Message)"
     }
 }
-
-

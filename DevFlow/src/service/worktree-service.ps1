@@ -16,7 +16,7 @@ function New-TaskWorktree {
     $ScriptPath = Join-Path $DevFlowRoot "scripts/new-worktree-agent.ps1"
 
     if (!(Test-Path $ScriptPath)) {
-        throw "Script de criação de Worktree nao encontrado: $ScriptPath"
+        throw "Script de criação de Worktree não encontrado: $ScriptPath"
     }
 
     try {

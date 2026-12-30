@@ -1,5 +1,5 @@
 # --------------------------------------------------------------
-# Função utiltária para iniciar o OpenCode com os parametros da tarefa
+# Função utiltária para iniciar o OpenCode com os parâmetros da tarefa
 # --------------------------------------------------------------
 function Start-OpenCode {
     param(
@@ -14,7 +14,7 @@ function Start-OpenCode {
     )
 
     if (!(Test-Path $WorktreePath)) {
-        throw "Diretorio da Worktree nao encontrado: $WorktreePath"
+        throw "Diretório da Worktree não encontrado: $WorktreePath"
     }
 
     $OpenCodeModel = "ollama/$Model"
@@ -23,10 +23,10 @@ function Start-OpenCode {
 
     try {
         Write-Host "`nIniciando OpenCode..." -ForegroundColor Cyan
-        Write-Host "Diretorio: $WorktreePath"
+        Write-Host "Diretório: $WorktreePath"
         Write-Host "Modelo: $OpenCodeModel"
         Write-Host "Agente: coordinator"
-        Write-Host "Descricao: $Description"
+        Write-Host "Descrição: $Description"
 
         & opencode run `
             --model $OpenCodeModel `
@@ -36,7 +36,7 @@ function Start-OpenCode {
         $ExitCode = $LASTEXITCODE
 
         if ($ExitCode -ne 0) {
-            throw "OpenCode encerrou com codigo de erro: $ExitCode"
+            throw "OpenCode encerrou com código de erro: $ExitCode"
         }
 
         return [PSCustomObject]@{

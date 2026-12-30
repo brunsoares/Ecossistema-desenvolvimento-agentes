@@ -9,7 +9,7 @@ function Get-ProjectContext {
     $GitRoot = git -C $CurrentPath rev-parse --show-toplevel 2>$null
 
     if ($LASTEXITCODE -ne 0 -or !$GitRoot) {
-        throw "O diretorio atual não pertence a um repositorio Git."
+        throw "O diretório atual não pertence a um repositório Git."
     }
 
     $GitRoot = (Resolve-Path $GitRoot.Trim()).Path
@@ -41,7 +41,7 @@ function Get-AgentName {
 function Show-Help {
     Write-Host "`nDevFlow - Gerenciador de tarefas com agentes de IA"
     Write-Host ""
-    Write-Host "Comandos disponiveis:"
+    Write-Host "Comandos disponíveis:"
     Write-Host ""
     Write-Host "  run       Criar e iniciar uma tarefa"
     Write-Host "  list      Listar tarefas"
@@ -94,11 +94,11 @@ function Test-OpenCodeEnvironment {
     $ConfigPath = Join-Path $HOME ".config/opencode/opencode.json"
 
     if (!(Test-Path $ConfigPath)) {
-        Write-Warning "Configuracao global do OpenCode não encontrada: $ConfigPath"
+        Write-Warning "Configuração global do OpenCode não encontrada: $ConfigPath"
         return $false
     }
 
-    Write-Host "Configuracao global do OpenCode encontrada: $ConfigPath"
+    Write-Host "Configuração global do OpenCode encontrada: $ConfigPath"
     return $true
 }
 
@@ -111,14 +111,14 @@ function Test-Notification {
         Select-Object -First 1
 
     if (!$Module) {
-        throw "Modulo BurntToast nao encontrado. Instale com: Install-Module BurntToast -Scope CurrentUser"
+        throw "Módulo BurntToast não encontrado. Instale com: Install-Module BurntToast -Scope CurrentUser"
     }
 
     try {
         Import-Module BurntToast -ErrorAction Stop
     }
     catch {
-        throw "Falha ao carregar o modulo BurntToast: $($_.Exception.Message)"
+        throw "Falha ao carregar o módulo BurntToast: $($_.Exception.Message)"
     }
 
     return [PSCustomObject]@{
@@ -127,5 +127,3 @@ function Test-Notification {
         Version   = $Module.Version.ToString()
     }
 }
-
-
