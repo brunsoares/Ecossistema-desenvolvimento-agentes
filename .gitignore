@@ -4,4 +4,5 @@
 !/Worktrees/README.MD
 /DevFlow/tasks/**
 /DevFlow/logs/**
-/DevFlow/launcher/**
+/DevFlow/launcher/**/obj
+/DevFlow/launcher/**/bin
