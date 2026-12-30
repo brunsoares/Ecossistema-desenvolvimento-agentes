@@ -16,7 +16,7 @@ function Get-TaskWorktree {
         [string]$WorktreePath
     )
 
-    $ScriptPath = Join-Path (Split-Path $DevFlowRoot -Parent) "Scripts/get-worktree-agent.ps1"
+    $ScriptPath = Join-Path $DevFlowRoot "scripts/get-worktree-agent.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
         throw "Script de consulta da Worktree nao encontrado: $ScriptPath"
@@ -111,7 +111,7 @@ function New-TaskDelivery {
         [string]$Description
     )
 
-    $ScriptPath = Join-Path (Split-Path $DevFlowRoot -Parent) "Scripts/new-agent-pull-request.ps1"
+    $ScriptPath = Join-Path $DevFlowRoot "scripts/new-agent-pull-request.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
         throw "Script de criacao de PR nao encontrado: $ScriptPath"
@@ -171,7 +171,7 @@ function Remove-TaskWorktree {
         throw "A Worktree nao pode ser removida: PR nao confirmado."
     }
 
-    $ScriptPath = Join-Path (Split-Path $DevFlowRoot -Parent) "Scripts/remove-worktree-agent.ps1"
+    $ScriptPath = Join-Path $DevFlowRoot "scripts/remove-worktree-agent.ps1"
 
     if (!(Test-Path -LiteralPath $ScriptPath)) {
         throw "Script de remocao da Worktree nao encontrado: $ScriptPath"

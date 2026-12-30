@@ -181,7 +181,7 @@ function Remove-EmptyParentDirectories {
 #------------------------------------------------------------
 try {
     # Define caminhos e variáveis
-    $developmentRoot = Split-Path -Parent $PSScriptRoot
+    $developmentRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $repositoryPath = Join-Path $developmentRoot "Projetos\$ProjectName"
 
     $agentKey = $Agent.ToLowerInvariant()
@@ -401,7 +401,7 @@ catch {
         if ($rollbackErrors.Count -eq 0) {
             $rollbackStatus = 'Completed'
             try {
-                $worktreesRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "Worktrees\$ProjectName"
+                $worktreesRoot = Join-Path $developmentRoot "Worktrees\$ProjectName"
                 Remove-EmptyParentDirectories -Path $worktreePath -StopAt $worktreesRoot
             }
             catch {

@@ -33,7 +33,7 @@ $Agent = $Agent.ToLowerInvariant()
 # -----------------------------------------------------------------------------
 # Define caminhos e variáveis
 # -----------------------------------------------------------------------------
-$developmentRoot = Split-Path -Parent $PSScriptRoot
+$developmentRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $repoPath = Join-Path $developmentRoot "Projetos\$ProjectName"
 $worktreePath = Join-Path $developmentRoot "Worktrees\$ProjectName\agent\$Agent\$Task"
 $expectedBranch = "agent/$Agent/$Task"
