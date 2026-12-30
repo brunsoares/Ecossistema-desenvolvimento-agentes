@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('run', 'list', 'show', 'cancel', 'help')]
+    [ValidateSet('run', 'list', 'show', 'cancel', 'help', 'cleanup')]
     [string]$Command = 'run',
 
     [string]$Model,
@@ -26,6 +26,7 @@ $DevFlowRoot = $PSScriptRoot
 . (Join-Path $DevFlowRoot "src/service/worktree-service.ps1")
 . (Join-Path $DevFlowRoot "src/service/opencode-service.ps1")
 . (Join-Path $DevFlowRoot "src/service/ollama-service.ps1")
+. (Join-Path $DevFlowRoot "src/service/cleanup-service.ps1")
 . (Join-Path $DevFlowRoot "src/utils/menu.ps1")
 $TasksPath = Join-Path $DevFlowRoot "tasks"
 $LogsPath = Join-Path $DevFlowRoot "logs"
@@ -241,6 +242,13 @@ switch ($Command) {
             Write-Host "`nFalha ao cancelar tarefa." -ForegroundColor Red
             Write-Host $_.Exception.Message -ForegroundColor Red
         }
+    }
+
+    'cleanup' {
+        Invoke-DevFlowCleanup `
+            -DevFlowRoot $DevFlowRoot `
+            -TasksPath $TasksPath `
+            -LogsPath $LogsPath
     }
 
     'help' {

@@ -47,6 +47,7 @@ function Show-Help {
     Write-Host "  list      Listar tarefas"
     Write-Host "  show      Consultar uma tarefa"
     Write-Host "  cancel    Cancelar uma tarefa"
+    Write-Host "  cleanup   Remover Worktrees, branches locais, JSONs e logs"
     Write-Host "  help      Exibir esta ajuda"
     Write-Host ""
     Write-Host "Exemplos:"
@@ -55,6 +56,7 @@ function Show-Help {
     Write-Host '  .\DevFlow.ps1 list'
     Write-Host '  .\DevFlow.ps1 show -Id "TASK-001"'
     Write-Host '  .\DevFlow.ps1 cancel -Id "TASK-001"'
+    Write-Host '  .\DevFlow.ps1 cleanup'
 }
 
 #--------------------------------------------------------------

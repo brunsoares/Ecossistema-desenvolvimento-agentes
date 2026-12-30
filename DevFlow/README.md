@@ -15,6 +15,8 @@ O objetivo é automatizar tarefas repetitivas sem retirar do desenvolvedor o con
 - Remove a Worktree após confirmar a criação do Pull Request.
 - Envia notificações do Windows; quando há um PR, a notificação permite abrir sua URL.
 - Permite listar, consultar e cancelar tarefas.
+- Disponibiliza uma limpeza avançada de Worktrees, branches locais, registros JSON e logs.
+- Disponibiliza uma limpeza avançada de Worktrees, branches locais, registros JSON e logs.
 
 ## Requisitos
 
@@ -165,6 +167,16 @@ O modelo deve estar disponível no Ollama e configurado para uso pelo OpenCode.
 & ..\..\DevFlow\devflow.ps1 cancel -Id "TASK-001"
 ```
 
+### Limpeza geral (uso avançado)
+
+```powershell
+& ..\..\DevFlow\devflow.ps1 cleanup
+```
+
+O comando remove as Worktrees e branches locais identificadas como gerenciadas pelo DevFlow, além dos arquivos JSON em `tasks` e dos arquivos `.log` em `logs`. Branches remotas e Pull Requests são preservados.
+
+A operação exige digitar `LIMPAR` para confirmar. Worktrees podem conter alterações não entregues; a remoção forçada descarta seu conteúdo local. O comando interrompe a operação se identificar um Worker ainda em execução ou se não conseguir validar um registro ativo.
+
 ### Exibir ajuda
 
 ```powershell
@@ -206,6 +218,7 @@ DevFlow/
 │   └── README.MD
 ├── src/
 │   ├── service/
+│   │   ├── cleanup-service.ps1
 │   │   ├── delivery-service.ps1
 │   │   ├── notification-service.ps1
 │   │   ├── opencode-service.ps1
@@ -219,7 +232,7 @@ DevFlow/
 ```
 
 - `devflow.ps1`: ponto de entrada e interface de linha de comando.
-- `src/service`: execução do OpenCode, gerenciamento das Worktrees, entrega, notificações e worker.
+- `src/service`: execução do OpenCode, gerenciamento e limpeza das Worktrees, entrega, notificações e worker.
 - `src/utils`: identificação do projeto, validação do ambiente e persistência/consulta das tarefas.
 - `scripts`: scripts operacionais de Git Worktree e GitHub utilizados pelos serviços.
 - `tasks`: arquivos JSON com os dados e status das tarefas.
