@@ -6,3 +6,5 @@
 /DevFlow/logs/**
 /DevFlow/launcher/**/obj
 /DevFlow/launcher/**/bin
+/DevFlow/.runtime/**
+/DevFlow/*.pdb

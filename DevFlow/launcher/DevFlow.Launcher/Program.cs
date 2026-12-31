@@ -1,40 +1,92 @@
 ﻿
 using System.Diagnostics;
+using System.Reflection;
 
 string devFlowRoot = AppContext.BaseDirectory;
-string scriptPath = Path.Combine(devFlowRoot, "devflow.ps1");
+string runtimeRoot = Path.Combine(devFlowRoot, ".runtime");
 
-if (!File.Exists(scriptPath))
+try
 {
-    Console.Error.WriteLine("Erro: devflow.ps1 não encontrado.");
+    ExtractEmbeddedFiles(runtimeRoot);
+
+    string scriptPath = Path.Combine(runtimeRoot, "devflow.ps1");
+
+    if (!File.Exists(scriptPath))
+    {
+        Console.Error.WriteLine("Erro: devflow.ps1 não encontrado.");
+        return 1;
+    }
+
+    var startInfo = new ProcessStartInfo
+    {
+        FileName = "powershell.exe",
+        WorkingDirectory = runtimeRoot,
+        UseShellExecute = false
+    };
+
+    startInfo.ArgumentList.Add("-NoProfile");
+    startInfo.ArgumentList.Add("-ExecutionPolicy");
+    startInfo.ArgumentList.Add("Bypass");
+    startInfo.ArgumentList.Add("-File");
+    startInfo.ArgumentList.Add(scriptPath);
+
+    foreach (string arg in args)
+    {
+        startInfo.ArgumentList.Add(arg);
+    }
+
+    using var process = Process.Start(startInfo);
+
+    if (process == null)
+    {
+        Console.Error.WriteLine("Não foi possível iniciar o DevFlow.");
+        return 1;
+    }
+
+    process.WaitForExit();
+
+    return process.ExitCode;
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine($"Erro ao iniciar o DevFlow: {ex.Message}");
     return 1;
 }
 
-var startInfo = new ProcessStartInfo
+static void ExtractEmbeddedFiles(string destination)
 {
-    FileName = "powershell.exe",
-    UseShellExecute = false
-};
+    Assembly assembly = Assembly.GetExecutingAssembly();
 
-startInfo.ArgumentList.Add("-NoProfile");
-startInfo.ArgumentList.Add("-ExecutionPolicy");
-startInfo.ArgumentList.Add("Bypass");
-startInfo.ArgumentList.Add("-File");
-startInfo.ArgumentList.Add(scriptPath);
+    Directory.CreateDirectory(destination);
 
-foreach (string arg in args)
-{
-    startInfo.ArgumentList.Add(arg);
+    foreach (string resourceName in assembly.GetManifestResourceNames())
+    {
+        string relativePath;
+
+        if (resourceName == "devflow.ps1")
+        {
+            relativePath = "devflow.ps1";
+        }
+        else if (resourceName.StartsWith("src/") ||
+                 resourceName.StartsWith("scripts/"))
+        {
+            relativePath = resourceName.Replace('/', Path.DirectorySeparatorChar);
+        }
+        else
+        {
+            continue;
+        }
+
+        string filePath = Path.Combine(destination, relativePath);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+
+        using Stream resource = assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException(
+                $"Recurso não encontrado: {resourceName}");
+
+        using FileStream file = File.Create(filePath);
+
+        resource.CopyTo(file);
+    }
 }
-
-using var process = Process.Start(startInfo);
-
-if (process == null)
-{
-    Console.Error.WriteLine("Não foi possível iniciar o DevFlow.");
-    return 1;
-}
-
-process.WaitForExit();
-
-return process.ExitCode;

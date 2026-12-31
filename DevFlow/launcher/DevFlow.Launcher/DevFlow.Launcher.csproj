@@ -9,4 +9,18 @@
     <AssemblyName>devflow</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Script principal -->
+    <EmbeddedResource Include="../../devflow.ps1"
+                      LogicalName="devflow.ps1" />
+
+    <!-- Serviços e utilitários -->
+    <EmbeddedResource Include="../../src/**/*.ps1"
+                      LogicalName="src/%(RecursiveDir)%(Filename)%(Extension)" />
+
+    <!-- Scripts auxiliares -->
+    <EmbeddedResource Include="../../scripts/**/*.ps1"
+                      LogicalName="scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>
